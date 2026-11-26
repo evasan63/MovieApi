@@ -1,6 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
+using MovieApi.Data;
+using MovieApi.Extensions;
+
 namespace MovieApi
 {
     public class Program
@@ -39,8 +42,9 @@ namespace MovieApi
 
             app.UseAuthorization();
 
-
             app.MapControllers();
+
+            app.SeedData();
 
             app.Run();
         }

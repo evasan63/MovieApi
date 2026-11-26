@@ -1,0 +1,63 @@
+﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using MovieApi.Data;
+using MovieApi.DTOs;
+using MovieApi.Models;
+
+namespace MovieApi.Controllers
+{
+    [ApiController]
+    [Route("api/[controller]")]
+    public class ActorsController : ControllerBase
+    {
+        private readonly MovieApiContext _context;
+
+        public ActorsController(MovieApiContext context)
+        {
+            _context = context;
+        }
+
+        // GET /api/actors?name=ford
+        [HttpGet]
+        public async Task<ActionResult<IEnumerable<ActorDto>>> GetActors([FromQuery] string? name)
+        {
+            //var query = _context.Actors.AsNoTracking().AsQueryable();
+            var query = _context.Actors.AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(name))
+                query = query.Where(a => a.Name.Contains(name));
+
+            var actors = await query
+                .OrderBy(a => a.Name)
+                .Select(a => new ActorDto { Id = a.Id, Name = a.Name, BirthYear = a.BirthYear })
+                .ToListAsync();
+
+            return Ok(actors);
+        }
+
+        // GET /api/actors/3
+        [HttpGet("{id:int}")]
+        public async Task<ActionResult<ActorDto>> GetActor(int id)
+        {
+            var actor = await _context.Actors.AsNoTracking()
+                .Where(a => a.Id == id)
+                .Select(a => new ActorDto { Id = a.Id, Name = a.Name, BirthYear = a.BirthYear })
+                .FirstOrDefaultAsync();
+
+            return actor is null ? NotFound() : Ok(actor);
+        }
+
+        // POST /api/actors
+        [HttpPost]
+        public async Task<ActionResult<ActorDto>> CreateActor(ActorCreateDto dto)
+        {
+            var actor = new Actor { Name = dto.Name, BirthYear = dto.BirthYear };
+
+            _context.Actors.Add(actor);
+            await _context.SaveChangesAsync();
+
+            return CreatedAtAction(nameof(GetActor), new { id = actor.Id },
+                new ActorDto { Id = actor.Id, Name = actor.Name, BirthYear = actor.BirthYear });
+        }
+    }
+}
