@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-//using Scalar.AspNetCore;
+using Scalar.AspNetCore;
 
 namespace MovieApi
 {
@@ -28,7 +28,7 @@ namespace MovieApi
             if (app.Environment.IsDevelopment())
             {
                 app.MapOpenApi();
-                //app.MapScalarApiReference();
+                app.MapScalarApiReference();
 
                 // Aktivera Swagger
                 //app.UseSwagger();
