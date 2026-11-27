@@ -18,7 +18,7 @@ public class MoviesController : ControllerBase
     // GET: api/Movies
     //*****************************************************************************************
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<Movie>>> GetMovie( 
+    public async Task<ActionResult<IEnumerable<MovieDto>>> GetMovie( 
         [FromQuery] string? genre,
         [FromQuery] int? year,
         [FromQuery] string? search,
@@ -68,27 +68,17 @@ public class MoviesController : ControllerBase
                 .ToListAsync();
 
             return Ok(movies);
-
-            //return await _context.Movies.ToListAsync();
         }
 
     //*****************************************************************************************
     // GET: api/Movies/5
     //*****************************************************************************************
     [HttpGet("{id}")]
-    public async Task<ActionResult<Movie>> GetMovie(int id,
+    public async Task<ActionResult<MovieDetailDto>> GetMovie(int id,
                                                     [FromQuery] bool withDetails = false,
                                                     [FromQuery] bool withActors = false,
                                                     [FromQuery] bool withReviews = false)
     {
-        //var movie = await _context.Movies.FindAsync(id);
-
-        //if (movie == null)
-        //{
-        //    return NotFound();
-        //}
-        //return movie;
-
         var query = _context.Movies.AsNoTracking().AsQueryable();
 
         if (withDetails) query = query.Include(m => m.Details);
@@ -131,35 +121,10 @@ public class MoviesController : ControllerBase
 
     //*****************************************************************************************
     // PUT: api/Movies/5
-    // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
     //*****************************************************************************************
     [HttpPut("{id}")]
     public async Task<IActionResult> PutMovie(int? id, MovieUpdateDto dto)
     {
-        //if (id != movie.Id)
-        //{
-        //    return BadRequest();
-        //}
-
-        //_context.Entry(movie).State = EntityState.Modified;
-
-        //try
-        //{
-        //    await _context.SaveChangesAsync();
-        //}
-        //catch (DbUpdateConcurrencyException)
-        //{
-        //    if (!MovieExists(id))
-        //    {
-        //        return NotFound();
-        //    }
-        //    else
-        //    {
-        //        throw;
-        //    }
-        //}
-        //return NoContent();
-
         var movie = await _context.Movies.FindAsync(id);
         if (movie is null) return NotFound();
 
@@ -174,16 +139,10 @@ public class MoviesController : ControllerBase
 
     //*****************************************************************************************
     // POST: api/Movies
-    // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
     //*****************************************************************************************
     [HttpPost]
     public async Task<ActionResult<MovieDto>> PostMovie(MovieCreateDto dto)
     {
-        //_context.Movies.Add(movie);
-        //await _context.SaveChangesAsync();
-
-        //return CreatedAtAction("GetMovie", new { id = movie.Id }, movie);
-
         var movie = new Movie
         {
             Title = dto.Title,
@@ -226,7 +185,7 @@ public class MoviesController : ControllerBase
     }
 
     //*****************************************************************************************
-    // ....
+    // Method MovieExists return true if movie exists in database, otherwise false
     //*****************************************************************************************
     private bool MovieExists(int? id)
     {
@@ -235,12 +194,9 @@ public class MoviesController : ControllerBase
 
     //*****************************************************************************************
     //*****************************************************************************************
-    //*****************************************************************************************
-    //*****************************************************************************************
-
-
     // GET /api/movies/5/reviews?minRating=4
-    [HttpGet("{id:int}/reviews")]
+    //*****************************************************************************************
+    [HttpGet("{id}/reviews")]
     public async Task<ActionResult<IEnumerable<ReviewDto>>> GetReviews(
         int id, [FromQuery] int? minRating)
     {
@@ -265,8 +221,10 @@ public class MoviesController : ControllerBase
         return Ok(reviews);
     }
 
+    //*****************************************************************************************
     // POST /api/movies/5/reviews
-    [HttpPost("{id:int}/reviews")]
+    //*****************************************************************************************
+    [HttpPost("{id}/reviews")]
     public async Task<ActionResult<ReviewDto>> AddReview(int id, ReviewCreateDto dto)
     {
         if (!await _context.Movies.AnyAsync(m => m.Id == id))
@@ -292,8 +250,10 @@ public class MoviesController : ControllerBase
         });
     }
 
+    //*****************************************************************************************
     // POST /api/movies/5/actors/3  (kopplar skådespelare till film)
-    [HttpPost("{movieId:int}/actors/{actorId:int}")]
+    //*****************************************************************************************
+    [HttpPost("{movieId}/actors/{actorId}")]
     public async Task<IActionResult> AddActorToMovie(int movieId, int actorId)
     {
         var movie = await _context.Movies
@@ -312,8 +272,10 @@ public class MoviesController : ControllerBase
         return NoContent();
     }
 
+    //*****************************************************************************************
     // DELETE /api/movies/5/actors/3
-    [HttpDelete("{movieId:int}/actors/{actorId:int}")]
+    //*****************************************************************************************
+    [HttpDelete("{movieId}/actors/{actorId}")]
     public async Task<IActionResult> RemoveActorFromMovie(int movieId, int actorId)
     {
         var movie = await _context.Movies
@@ -330,10 +292,9 @@ public class MoviesController : ControllerBase
     }
 
     //*****************************************************************************************
-    //*****************************************************************************************
-
     // GET /api/movies/5/details
-    [HttpGet("{id:int}/details")]
+    //*****************************************************************************************
+    [HttpGet("{id}/details")]
     public async Task<ActionResult<MovieDetailDto>> GetMovieDetails(int id)
     {
         var movie = await _context.Movies
@@ -383,9 +344,9 @@ public class MoviesController : ControllerBase
     }
 
     //*****************************************************************************************
-    //*****************************************************************************************
     // POST /api/movies/5/details
-    [HttpPost("{id:int}/details")]
+    //*****************************************************************************************
+    [HttpPost("{id}/details")]
     public async Task<ActionResult<MovieDetailsDto>> CreateMovieDetails(
         int id, MovieDetailsInputDto dto)
     {
@@ -418,8 +379,10 @@ public class MoviesController : ControllerBase
         return CreatedAtAction(nameof(GetMovieDetails), new { id }, result);
     }
 
+    //*****************************************************************************************
     // PUT /api/movies/5/details
-    [HttpPut("{id:int}/details")]
+    //*****************************************************************************************
+    [HttpPut("{id}/details")]
     public async Task<IActionResult> UpdateMovieDetails(
         int id, MovieDetailsInputDto dto)
     {

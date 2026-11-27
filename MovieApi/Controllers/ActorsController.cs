@@ -17,12 +17,13 @@ namespace MovieApi.Controllers
             _context = context;
         }
 
+        //*****************************************************************************************
         // GET /api/actors?name=ford
+        //*****************************************************************************************
         [HttpGet]
         public async Task<ActionResult<IEnumerable<ActorDto>>> GetActors([FromQuery] string? name)
         {
-            //var query = _context.Actors.AsNoTracking().AsQueryable();
-            var query = _context.Actors.AsQueryable();
+            var query = _context.Actors.AsNoTracking().AsQueryable();
 
             if (!string.IsNullOrWhiteSpace(name))
                 query = query.Where(a => a.Name.Contains(name));
@@ -35,8 +36,10 @@ namespace MovieApi.Controllers
             return Ok(actors);
         }
 
+        //*****************************************************************************************
         // GET /api/actors/3
-        [HttpGet("{id:int}")]
+        //*****************************************************************************************
+        [HttpGet("{id}")]
         public async Task<ActionResult<ActorDto>> GetActor(int id)
         {
             var actor = await _context.Actors.AsNoTracking()
@@ -47,7 +50,9 @@ namespace MovieApi.Controllers
             return actor is null ? NotFound() : Ok(actor);
         }
 
+        //*****************************************************************************************
         // POST /api/actors
+        //*****************************************************************************************
         [HttpPost]
         public async Task<ActionResult<ActorDto>> CreateActor(ActorCreateDto dto)
         {
@@ -58,6 +63,24 @@ namespace MovieApi.Controllers
 
             return CreatedAtAction(nameof(GetActor), new { id = actor.Id },
                 new ActorDto { Id = actor.Id, Name = actor.Name, BirthYear = actor.BirthYear });
+        }
+
+        //*****************************************************************************************
+        // DELETE: api/Actors/5
+        //*****************************************************************************************
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> DeleteActor(int? id)
+        {
+            var actor = await _context.Actors.FindAsync(id);
+            if (actor == null)
+            {
+                return NotFound();
+            }
+
+            _context.Actors.Remove(actor);
+            await _context.SaveChangesAsync();
+
+            return NoContent();
         }
     }
 }
