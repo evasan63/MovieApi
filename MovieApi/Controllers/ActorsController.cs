@@ -50,6 +50,23 @@ namespace MovieApi.Controllers
             return actor is null ? NotFound() : Ok(actor);
         }
 
+
+        //*****************************************************************************************
+        // PUT: api/actors/5
+        //*****************************************************************************************
+        [HttpPut("{id}")]
+        public async Task<IActionResult> PutActor(int? id, ActorCreateDto dto)
+        {
+            var actor = await _context.Actors.FindAsync(id);
+            if (actor is null) return NotFound();
+
+            actor.Name = dto.Name;
+            actor.BirthYear = dto.BirthYear;
+
+            await _context.SaveChangesAsync();
+            return NoContent();
+        }
+
         //*****************************************************************************************
         // POST /api/actors
         //*****************************************************************************************
