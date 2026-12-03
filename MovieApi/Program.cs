@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
-using MovieApi.Data;
-using MovieApi.Extensions;
+using MovieCore.DomainContracts;
+using MovieData.Data;
+using MovieData.Extensions;
+using MovieData.Repositories;
 
 namespace MovieApi
 {
@@ -11,19 +13,24 @@ namespace MovieApi
         public static void Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
-            var connectionString = builder.Configuration.GetConnectionString("MovieApiContext") ?? throw new InvalidOperationException("Connection string 'MovieApiContext' not found.");
+            var connectionString = builder.Configuration.GetConnectionString("MovieApiContext") ?? 
+                throw new InvalidOperationException("Connection string 'MovieApiContext' not found.");
 
             builder.Services.AddDbContext<MovieApiContext>(options => options.UseSqlServer(connectionString));
 
             // Add services to the container.
-
             builder.Services.AddControllers();
+
             // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
             builder.Services.AddOpenApi();
 
             // Lägg till Swagger
             builder.Services.AddEndpointsApiExplorer();
             //builder.Services.AddSwaggerGen();
+
+            // Skapar en instans per HTTP-request, eftersom Entity Framework Core registrerar
+            // DbContext som Scoped när du använder AddDbContext.
+            builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
             var app = builder.Build();
 

@@ -1,0 +1,6 @@
+@MovieCore_HostAddress = http://localhost:5178
+
+GET {{MovieCore_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

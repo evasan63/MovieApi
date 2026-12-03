@@ -12,21 +12,21 @@ namespace MovieApi.Migrations
         {
             migrationBuilder.DropForeignKey(
                 name: "FK_Review_Movies_MovieId",
-                table: "Review");
+                table: "Actor");
 
             migrationBuilder.DropTable(
                 name: "ActorMovie");
 
             migrationBuilder.DropPrimaryKey(
                 name: "PK_Review",
-                table: "Review");
+                table: "Actor");
 
             migrationBuilder.DropPrimaryKey(
                 name: "PK_Actor",
                 table: "Actor");
 
             migrationBuilder.RenameTable(
-                name: "Review",
+                name: "Actor",
                 newName: "Reviews");
 
             migrationBuilder.RenameTable(
@@ -126,7 +126,7 @@ namespace MovieApi.Migrations
 
             migrationBuilder.RenameTable(
                 name: "Reviews",
-                newName: "Review");
+                newName: "Actor");
 
             migrationBuilder.RenameTable(
                 name: "Actors",
@@ -134,7 +134,7 @@ namespace MovieApi.Migrations
 
             migrationBuilder.RenameIndex(
                 name: "IX_Reviews_MovieId",
-                table: "Review",
+                table: "Actor",
                 newName: "IX_Review_MovieId");
 
             migrationBuilder.AlterColumn<string>(
@@ -157,7 +157,7 @@ namespace MovieApi.Migrations
 
             migrationBuilder.AddPrimaryKey(
                 name: "PK_Review",
-                table: "Review",
+                table: "Actor",
                 column: "Id");
 
             migrationBuilder.AddPrimaryKey(
@@ -196,7 +196,7 @@ namespace MovieApi.Migrations
 
             migrationBuilder.AddForeignKey(
                 name: "FK_Review_Movies_MovieId",
-                table: "Review",
+                table: "Actor",
                 column: "MovieId",
                 principalTable: "Movies",
                 principalColumn: "Id",

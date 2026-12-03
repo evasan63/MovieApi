@@ -87,7 +87,7 @@ namespace MovieApi.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "Review",
+                name: "Actor",
                 columns: table => new
                 {
                     Id = table.Column<int>(type: "int", nullable: false)
@@ -121,7 +121,7 @@ namespace MovieApi.Migrations
 
             migrationBuilder.CreateIndex(
                 name: "IX_Review_MovieId",
-                table: "Review",
+                table: "Actor",
                 column: "MovieId");
         }
 
@@ -135,7 +135,7 @@ namespace MovieApi.Migrations
                 name: "MovieDetails");
 
             migrationBuilder.DropTable(
-                name: "Review");
+                name: "Actor");
 
             migrationBuilder.DropTable(
                 name: "Actor");
