@@ -14,6 +14,11 @@ namespace MovieData.Repositories
             _context = context;
         }
 
+        public IQueryable<Movie> Query()
+        {
+            return _context.Movies.AsNoTracking();
+        }
+
         public async Task<IEnumerable<Movie>> GetAllAsync()
         {
             return await _context.Movies.ToListAsync();

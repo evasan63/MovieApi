@@ -1,6 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using MovieData.Data;
+using MovieCore.DomainContracts;
 using MovieCore.DTOs;
 using MovieCore.Models;
 
@@ -10,12 +10,17 @@ namespace MovieCore.Controllers
     [Route("api/[controller]")]
     public class ActorsController : ControllerBase
     {
-        private readonly MovieApiContext _context;
+        //private readonly MovieApiContext _context;
+        //public ActorsController(MovieApiContext context)
+        //{
+        //    _context = context;
+        //}
 
-        public ActorsController(MovieApiContext context)
+        private readonly IUnitOfWork _unitOfWork;
+        public ActorsController(IUnitOfWork unitOfWork)
         {
-            _context = context;
-        }
+            _unitOfWork = unitOfWork;
+        }   
 
         //*****************************************************************************************
         // GET /api/actors?name=ford
@@ -23,7 +28,7 @@ namespace MovieCore.Controllers
         [HttpGet]
         public async Task<ActionResult<IEnumerable<ActorDto>>> GetActors([FromQuery] string? name)
         {
-            var query = _context.Actors.AsNoTracking().AsQueryable();
+            var query = _unitOfWork.Actors.Query();
 
             if (!string.IsNullOrWhiteSpace(name))
                 query = query.Where(a => a.Name.Contains(name));
@@ -42,7 +47,7 @@ namespace MovieCore.Controllers
         [HttpGet("{id}")]
         public async Task<ActionResult<ActorDto>> GetActor(int id)
         {
-            var actor = await _context.Actors.AsNoTracking()
+            var actor = await _unitOfWork.Actors.Query()
                 .Where(a => a.Id == id)
                 .Select(a => new ActorDto { Id = a.Id, Name = a.Name, BirthYear = a.BirthYear })
                 .FirstOrDefaultAsync();
@@ -55,15 +60,15 @@ namespace MovieCore.Controllers
         // PUT: api/actors/5
         //*****************************************************************************************
         [HttpPut("{id}")]
-        public async Task<IActionResult> PutActor(int? id, ActorCreateDto dto)
+        public async Task<IActionResult> PutActor(int id, ActorCreateDto dto)
         {
-            var actor = await _context.Actors.FindAsync(id);
+            var actor = await _unitOfWork.Actors.GetAsync(id);
             if (actor is null) return NotFound();
 
             actor.Name = dto.Name;
             actor.BirthYear = dto.BirthYear;
 
-            await _context.SaveChangesAsync();
+            await _unitOfWork.CompleteAsync();
             return NoContent();
         }
 
@@ -75,8 +80,8 @@ namespace MovieCore.Controllers
         {
             var actor = new Actor { Name = dto.Name, BirthYear = dto.BirthYear };
 
-            _context.Actors.Add(actor);
-            await _context.SaveChangesAsync();
+            _unitOfWork.Actors.Add(actor);
+            await _unitOfWork.CompleteAsync();
 
             return CreatedAtAction(nameof(GetActor), new { id = actor.Id },
                 new ActorDto { Id = actor.Id, Name = actor.Name, BirthYear = actor.BirthYear });
@@ -86,16 +91,16 @@ namespace MovieCore.Controllers
         // DELETE: api/Actors/5
         //*****************************************************************************************
         [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteActor(int? id)
+        public async Task<IActionResult> DeleteActor(int id)
         {
-            var actor = await _context.Actors.FindAsync(id);
+            var actor = await _unitOfWork.Actors.GetAsync(id);
             if (actor == null)
             {
                 return NotFound();
             }
 
-            _context.Actors.Remove(actor);
-            await _context.SaveChangesAsync();
+            _unitOfWork.Actors.Remove(actor);
+            await _unitOfWork.CompleteAsync();
 
             return NoContent();
         }

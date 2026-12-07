@@ -5,6 +5,7 @@
         IMovieRepository Movies { get; }
         IReviewRepository Reviews { get; }
         IActorRepository Actors { get; }
+        IMovieDetailsRepository MovieDetails { get; }  
         Task CompleteAsync();
     }
 }

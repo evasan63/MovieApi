@@ -10,5 +10,7 @@ namespace MovieCore.DomainContracts
         void Add(Review review);
         void Update(Review review);
         void Remove(Review review);
+
+        IQueryable<Review> Query();
     }
 }

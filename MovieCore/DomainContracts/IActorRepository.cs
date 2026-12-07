@@ -10,5 +10,7 @@ namespace MovieCore.DomainContracts
         void Add(Actor actor);
         void Update(Actor actor);
         void Remove(Actor actor);
+
+        IQueryable<Actor> Query();
     }
 }

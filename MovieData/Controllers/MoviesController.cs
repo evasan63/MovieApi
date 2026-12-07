@@ -1,17 +1,25 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using MovieData.Data;
+using MovieCore.DomainContracts;
 using MovieCore.DTOs;
 using MovieCore.Models;
+using MovieData.Data;
+using MovieData.Repositories;
 
 [Route("api/[controller]")]
 [ApiController]
 public class MoviesController : ControllerBase
 {
-    private readonly MovieApiContext _context;
-    public MoviesController(MovieApiContext context)
+    //private readonly MovieApiContext _context;
+    //public MoviesController(MovieApiContext context)
+    //{
+    //    _context = context;
+    //}
+
+    private readonly IUnitOfWork _unitOfWork;
+    public MoviesController(IUnitOfWork unitOfWork)
     {
-        _context = context;
+        _unitOfWork = unitOfWork;
     }
 
     //*****************************************************************************************
@@ -30,7 +38,7 @@ public class MoviesController : ControllerBase
             if (page < 1) page = 1;
             if (pageSize < 1 || pageSize > 100) pageSize = 10;
 
-            var query = _context.Movies.AsNoTracking().AsQueryable();
+            var query = _unitOfWork.Movies.Query();
 
             if (!string.IsNullOrWhiteSpace(genre))
                 query = query.Where(m => m.Genre == genre);
@@ -79,7 +87,7 @@ public class MoviesController : ControllerBase
                                                     [FromQuery] bool withActors = false,
                                                     [FromQuery] bool withReviews = false)
     {
-        var query = _context.Movies.AsNoTracking().AsQueryable();
+        var query = _unitOfWork.Movies.Query();
 
         if (withDetails) query = query.Include(m => m.Details);
         if (withActors) query = query.Include(m => m.Actors);
@@ -123,9 +131,9 @@ public class MoviesController : ControllerBase
     // PUT: api/Movies/5
     //*****************************************************************************************
     [HttpPut("{id}")]
-    public async Task<IActionResult> PutMovie(int? id, MovieUpdateDto dto)
+    public async Task<IActionResult> PutMovie(int id, MovieUpdateDto dto)
     {
-        var movie = await _context.Movies.FindAsync(id);
+        var movie = await _unitOfWork.Movies.GetAsync(id);
         if (movie is null) return NotFound();
 
         movie.Title = dto.Title;
@@ -133,7 +141,7 @@ public class MoviesController : ControllerBase
         movie.Genre = dto.Genre;
         movie.Duration = dto.Duration;
 
-        await _context.SaveChangesAsync();
+        await _unitOfWork.CompleteAsync();
         return NoContent();
     }
 
@@ -151,8 +159,8 @@ public class MoviesController : ControllerBase
             Duration = dto.Duration
         };
 
-        _context.Movies.Add(movie);
-        await _context.SaveChangesAsync();
+        _unitOfWork.Movies.Add(movie);
+        await _unitOfWork.CompleteAsync();
 
         var result = new MovieDto
         {
@@ -170,16 +178,16 @@ public class MoviesController : ControllerBase
     // DELETE: api/Movies/5
     //*****************************************************************************************
     [HttpDelete("{id}")]
-    public async Task<IActionResult> DeleteMovie(int? id)
+    public async Task<IActionResult> DeleteMovie(int id)
     {
-        var movie = await _context.Movies.FindAsync(id);
+        var movie = await _unitOfWork.Movies.GetAsync(id);
         if (movie == null)
         {
             return NotFound();
         }
 
-        _context.Movies.Remove(movie);
-        await _context.SaveChangesAsync();
+        _unitOfWork.Movies.Remove(movie);
+        await _unitOfWork.CompleteAsync();
 
         return NoContent();
     }
@@ -189,7 +197,7 @@ public class MoviesController : ControllerBase
     //*****************************************************************************************
     private bool MovieExists(int? id)
     {
-        return _context.Movies.Any(e => e.Id == id);
+        return _unitOfWork.Movies.Query().Any(e => e.Id == id);
     }
 
     //*****************************************************************************************
@@ -200,10 +208,10 @@ public class MoviesController : ControllerBase
     public async Task<ActionResult<IEnumerable<ReviewDto>>> GetReviews(
         int id, [FromQuery] int? minRating)
     {
-        if (!await _context.Movies.AnyAsync(m => m.Id == id))
+        if (!await _unitOfWork.Movies.Query().AnyAsync(m => m.Id == id))
             return NotFound();
 
-        var query = _context.Reviews.AsNoTracking().Where(r => r.MovieId == id);
+        var query = _unitOfWork.Reviews.Query().Where(r => r.MovieId == id);
 
         if (minRating.HasValue)
             query = query.Where(r => r.Rating >= minRating.Value);
@@ -227,7 +235,7 @@ public class MoviesController : ControllerBase
     [HttpPost("{id}/reviews")]
     public async Task<ActionResult<ReviewDto>> AddReview(int id, ReviewCreateDto dto)
     {
-        if (!await _context.Movies.AnyAsync(m => m.Id == id))
+        if (!await _unitOfWork.Movies.Query().AnyAsync(m => m.Id == id))
             return NotFound();
 
         var review = new Review
@@ -238,8 +246,8 @@ public class MoviesController : ControllerBase
             Rating = dto.Rating
         };
 
-        _context.Reviews.Add(review);
-        await _context.SaveChangesAsync();
+        _unitOfWork.Reviews.Add(review);
+        await _unitOfWork.CompleteAsync();
 
         return CreatedAtAction(nameof(GetReviews), new { id }, new ReviewDto
         {
@@ -256,19 +264,19 @@ public class MoviesController : ControllerBase
     [HttpPost("{movieId}/actors/{actorId}")]
     public async Task<IActionResult> AddActorToMovie(int movieId, int actorId)
     {
-        var movie = await _context.Movies
+        var movie = await _unitOfWork.Movies.Query()
             .Include(m => m.Actors)
             .FirstOrDefaultAsync(m => m.Id == movieId);
         if (movie is null) return NotFound("Actor not found");
 
-        var actor = await _context.Actors.FindAsync(actorId);
+        var actor = await _unitOfWork.Actors.GetAsync(actorId);
         if (actor is null) return NotFound("Actor not found");
 
         if (movie.Actors.Any(a => a.Id == actorId))
             return Conflict("Actor is already in this movie");
 
         movie.Actors.Add(actor);
-        await _context.SaveChangesAsync();
+        await _unitOfWork.CompleteAsync();
         return NoContent();
     }
 
@@ -278,7 +286,7 @@ public class MoviesController : ControllerBase
     [HttpDelete("{movieId}/actors/{actorId}")]
     public async Task<IActionResult> RemoveActorFromMovie(int movieId, int actorId)
     {
-        var movie = await _context.Movies
+        var movie = await _unitOfWork.Movies.Query()
             .Include(m => m.Actors)
             .FirstOrDefaultAsync(m => m.Id == movieId);
         if (movie is null) return NotFound("Actor not found");
@@ -287,7 +295,7 @@ public class MoviesController : ControllerBase
         if (actor is null) return NotFound("Actor is not in this movie");
 
         movie.Actors.Remove(actor);
-        await _context.SaveChangesAsync();
+        await _unitOfWork.CompleteAsync();
         return NoContent();
     }
 
@@ -297,8 +305,8 @@ public class MoviesController : ControllerBase
     [HttpGet("{id}/details")]
     public async Task<ActionResult<MovieDetailDto>> GetMovieDetails(int id)
     {
-        var movie = await _context.Movies
-            .AsNoTracking()
+        var movie = await _unitOfWork.Movies
+            .Query()
             .Where(m => m.Id == id)
             .Select(m => new MovieDetailDto
             {
@@ -350,11 +358,11 @@ public class MoviesController : ControllerBase
     public async Task<ActionResult<MovieDetailsDto>> CreateMovieDetails(
         int id, MovieDetailsInputDto dto)
     {
-        if (!await _context.Movies.AnyAsync(m => m.Id == id))
+        if (!await _unitOfWork.Movies.Query().AnyAsync(m => m.Id == id))
             return NotFound("Actor not found");
 
         // 1:1 – en film kan bara ha en uppsättning detaljer
-        if (await _context.MovieDetails.AnyAsync(d => d.MovieId == id))
+        if (await _unitOfWork.MovieDetails.Query().AnyAsync(d => d.MovieId == id))
             return Conflict("This movie already has details. Use PUT to update them.");
 
         var details = new MovieDetails
@@ -365,8 +373,8 @@ public class MoviesController : ControllerBase
             Budget = dto.Budget
         };
 
-        _context.MovieDetails.Add(details);
-        await _context.SaveChangesAsync();
+        _unitOfWork.MovieDetails.Add(details);
+        await _unitOfWork.CompleteAsync();
 
         var result = new MovieDetailsDto
         {
@@ -386,7 +394,7 @@ public class MoviesController : ControllerBase
     public async Task<IActionResult> UpdateMovieDetails(
         int id, MovieDetailsInputDto dto)
     {
-        var details = await _context.MovieDetails
+        var details = await _unitOfWork.MovieDetails.Query()
             .FirstOrDefaultAsync(d => d.MovieId == id);
 
         if (details is null)
@@ -396,7 +404,7 @@ public class MoviesController : ControllerBase
         details.Language = dto.Language;
         details.Budget = dto.Budget;
 
-        await _context.SaveChangesAsync();
+        await _unitOfWork.CompleteAsync();
         return NoContent();
     }
 }

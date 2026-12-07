@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using MovieCore.Models;
+using System.ComponentModel.DataAnnotations;
 
 namespace MovieCore.DTOs
 {
@@ -12,5 +13,6 @@ namespace MovieCore.DTOs
 
         [Range(0, 10_000_000_000)]
         public int Budget { get; set; }
+        public MovieDetails? Details { get; set; }
     }
 }
