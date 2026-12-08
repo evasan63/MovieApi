@@ -10,9 +10,9 @@ namespace MovieService.Contracts
         //Task<ReviewDto> CreateAsync(ReviewCreateDto dto);
         Task<bool> UpdateAsync(int id, ReviewDto dto);
         Task<bool> DeleteAsync(int id);
-        Task<PagedList<ReviewDto>?> GetAllAsync(int movieId,
-                                                PagingParameters paging,
-                                                int? minRating = null);
+        Task<PagedResult<ReviewDto>?> GetAllAsync(int movieId,
+                                                  PagingParameters paging,
+                                                  int? minRating = null);
 
         Task<ReviewDto?> CreateAsync(
                 int movieId, ReviewCreateDto dto);

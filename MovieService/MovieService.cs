@@ -17,81 +17,15 @@ namespace MovieService
             _unitOfWork = unitOfWork;
         }
 
-        //public async Task<(IEnumerable<MovieDto> Movies, int TotalCount)> GetAllAsync(
-        //        string? genre,
-        //        int? year,
-        //        string? search,
-        //        string? sortBy,
-        //        bool desc = false,
-        //        int page = 1,
-        //        int pageSize = 10)
-        //{
-        //    if (page < 1)
-        //        page = 1;
-
-        //    if (pageSize < 1 || pageSize > 100)
-        //        pageSize = 10;
-
-        //    var query = _unitOfWork.Movies.Query()
-        //        .AsNoTracking();
-
-        //    if (!string.IsNullOrWhiteSpace(genre))
-        //        query = query.Where(m => m.Genre == genre);
-
-        //    if (year.HasValue)
-        //        query = query.Where(m => m.Year == year.Value);
-
-        //    if (!string.IsNullOrWhiteSpace(search))
-        //        query = query.Where(m => m.Title.Contains(search));
-
-        //    var orderedQuery = (sortBy?.ToLower(), desc) switch
-        //    {
-        //        ("year", false) =>
-        //            query.OrderBy(m => m.Year),
-
-        //        ("year", true) =>
-        //            query.OrderByDescending(m => m.Year),
-
-        //        ("duration", false) =>
-        //            query.OrderBy(m => m.Duration),
-
-        //        ("duration", true) =>
-        //            query.OrderByDescending(m => m.Duration),
-
-        //        (_, true) =>
-        //            query.OrderByDescending(m => m.Title),
-
-        //        _ => query.OrderBy(m => m.Title)
-        //    };
-
-        //    var total = await query.CountAsync();
-
-        //    var movies = await orderedQuery
-        //        .ThenBy(m => m.Id)
-        //        .Skip((page - 1) * pageSize)
-        //        .Take(pageSize)
-        //        .Select(m => new MovieDto
-        //        {
-        //            Id = m.Id,
-        //            Title = m.Title,
-        //            Year = m.Year,
-        //            Genre = m.Genre,
-        //            Duration = m.Duration
-        //        })
-        //        .ToListAsync();
-
-        //    return (movies, total);
-        //}
-
         //***************************************************************************
         // Method GetAllAsync with PagingParameters
         //***************************************************************************
-        public async Task<PagedList<MovieDto>> GetAllAsync(PagingParameters paging,
-                                                           string? genre = null,
-                                                           int? year = null,
-                                                           string? search = null,
-                                                           string? sortBy = null,
-                                                           bool desc = false)
+        public async Task<PagedResult<MovieDto>> GetAllAsync(PagingParameters paging,
+                                                             string? genre = null,
+                                                             int? year = null,
+                                                             string? search = null,
+                                                             string? sortBy = null,
+                                                             bool desc = false)
         {
             var query = _unitOfWork.Movies.Query();
 
@@ -143,7 +77,7 @@ namespace MovieService
                     })
                     .ToListAsync();
 
-            return new PagedList<MovieDto>(
+            return new PagedResult<MovieDto>(
                 movies,
                 totalItems,
                 paging.Page,

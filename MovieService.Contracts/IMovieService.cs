@@ -5,12 +5,12 @@ namespace MovieService.Contracts
 {
     public interface IMovieService
     {
-        Task<PagedList<MovieDto>> GetAllAsync(PagingParameters paging,
-                                              string? genre = null,
-                                              int? year = null,
-                                              string? search = null,
-                                              string? sortBy = null,
-                                              bool desc = false);
+        Task<PagedResult<MovieDto>> GetAllAsync(PagingParameters paging,
+                                                string? genre = null,
+                                                int? year = null,
+                                                string? search = null,
+                                                string? sortBy = null,
+                                                bool desc = false);
 
         Task<MovieDetailDto?> GetAsync(int id,
                                        bool withDetails = false,

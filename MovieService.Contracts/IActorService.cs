@@ -5,8 +5,9 @@ namespace MovieService.Contracts
 {
     public interface IActorService
     {
-        Task<PagedList<ActorDto>> GetAllAsync(PagingParameters paging, 
-                                              string? name = null);
+        Task<PagedResult<ActorDto>> GetAllAsync(
+            PagingParameters paging,
+            string? name = null);
 
         Task<ActorDto?> GetAsync(int id);
         Task<ActorDto> CreateAsync(ActorCreateDto dto);

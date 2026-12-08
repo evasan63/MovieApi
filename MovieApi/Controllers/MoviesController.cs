@@ -38,9 +38,9 @@ public class MoviesController : ControllerBase
                 sortBy,
                 desc);
 
-        Response.AddPaginationHeader(result.Metadata);
+        //Response.AddPaginationHeader(result.Metadata);
 
-        return Ok(result.Items);
+        return Ok(result);
     }
 
     //*****************************************************************************************
@@ -128,9 +128,9 @@ public class MoviesController : ControllerBase
         if (result is null)
             return NotFound();
 
-        Response.AddPaginationHeader(result.Metadata);
+        //Response.AddPaginationHeader(result.Metadata);
 
-        return Ok(result.Items);
+        return Ok(result);
     }
 
     //*****************************************************************************************
@@ -241,8 +241,7 @@ public class MoviesController : ControllerBase
 
             case ServiceStatus.Conflict:
                 return Conflict(
-                    "This movie already has details. " +
-                    "Use PUT to update them.");
+                    "This movie already has details. Use PUT to update them.");
 
             case ServiceStatus.Success:
                 return CreatedAtAction(
@@ -269,8 +268,7 @@ public class MoviesController : ControllerBase
 
         if (!updated)
             return NotFound(
-                "No details found for this movie. " +
-                "Use POST to create them.");
+                "No details found for this movie. Use POST to create them.");
 
         return NoContent();
     }

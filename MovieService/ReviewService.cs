@@ -17,23 +17,11 @@ namespace MovieService
             _unitOfWork = unitOfWork;
         }
 
-        //public async Task<IEnumerable<ReviewDto>?> GetAllAsync(int movieId, int? minRating = null)
-        //{
-        //    var reviews = await _unitOfWork.Reviews.GetAllAsync();
-
-        //    if (minRating.HasValue)
-        //    {
-        //        reviews = reviews.Where(r => r.Rating >= minRating.Value);
-        //    }
-
-        //    return reviews.Select(MapToDto).ToList();
-        //}
-
         //***************************************************************************
         // Method GetAllAsync for retrieving a paginated list of reviews for a
         // specific movie
         //***************************************************************************
-        public async Task<PagedList<ReviewDto>?> GetAllAsync(int movieId,
+        public async Task<PagedResult<ReviewDto>?> GetAllAsync(int movieId,
                                                              PagingParameters paging,
                                                              int? minRating = null)
         {
@@ -74,7 +62,7 @@ namespace MovieService
                     })
                     .ToListAsync();
 
-            return new PagedList<ReviewDto>(
+            return new PagedResult<ReviewDto>(
                 reviews,
                 totalItems,
                 paging.Page,

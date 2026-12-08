@@ -17,30 +17,11 @@ namespace MovieService
             _unitOfWork = unitOfWork;
         }
 
-        //public async Task<IEnumerable<ActorDto>> GetAllAsync(
-        //    string? name = null)
-        //{
-        //    var query = _unitOfWork.Actors.Query();
-
-        //    if (!string.IsNullOrWhiteSpace(name))
-        //        query = query.Where(a => a.Name.Contains(name));
-
-        //    return await query
-        //        .OrderBy(a => a.Name)
-        //        .Select(a => new ActorDto
-        //        {
-        //            Id = a.Id,
-        //            Name = a.Name,
-        //            BirthYear = a.BirthYear
-        //        })
-        //        .ToListAsync();
-        //}
-
         //***************************************************************************
         // Method GetAllAsync for retrieving a paginated list of actors with optional
         // filtering by name
         //***************************************************************************
-        public async Task<PagedList<ActorDto>> GetAllAsync(PagingParameters paging,
+        public async Task<PagedResult<ActorDto>> GetAllAsync(PagingParameters paging,
                                                            string? name = null)
         {
             var query = _unitOfWork.Actors.Query();
@@ -70,7 +51,7 @@ namespace MovieService
                     })
                     .ToListAsync();
 
-            return new PagedList<ActorDto>(
+            return new PagedResult<ActorDto>(
                 actors,
                 totalItems,
                 paging.Page,

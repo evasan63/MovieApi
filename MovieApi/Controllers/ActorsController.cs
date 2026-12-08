@@ -29,9 +29,9 @@ namespace MovieApi.Controllers
             var result = await _serviceManager.ActorService
                 .GetAllAsync(paging, name);
 
-            Response.AddPaginationHeader(result.Metadata);
+            //Response.AddPaginationHeader(result.Metadata);
 
-            return Ok(result.Items);
+            return Ok(result);
         }
 
         //*****************************************************************************************
