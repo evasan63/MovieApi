@@ -10,10 +10,11 @@ namespace MovieCore.DTOs
         [Range(1888, 2100)]
         public int Year { get; set; }
 
-        [Required, StringLength(50)]
-        public string Genre { get; set; } = string.Empty;
-
         [Range(1, 600)]
         public int Duration { get; set; }
+
+        [Range(1, int.MaxValue,
+            ErrorMessage = "A valid GenreId is required.")]
+        public int GenreId { get; set; }
     }
 }

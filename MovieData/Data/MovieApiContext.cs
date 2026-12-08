@@ -13,9 +13,12 @@ public class MovieApiContext : DbContext
     public DbSet<MovieDetails> MovieDetails => Set<MovieDetails>();
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<Actor> Actors => Set<Actor>();
+    public DbSet<Genre> Genres { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        base.OnModelCreating(modelBuilder);
+
         modelBuilder.Entity<Movie>()
             .HasOne(m => m.Details)
             .WithOne(d => d.Movie)
@@ -32,6 +35,33 @@ public class MovieApiContext : DbContext
             .UsingEntity("MovieActor");
 
         modelBuilder.Entity<MovieDetails>().Property(d => d.Budget).HasPrecision(18, 2);
+
+        // One-to-Many relationship
+        modelBuilder.Entity<Movie>()
+            .HasOne(m => m.Genre)
+            .WithMany(g => g.Movies)
+            .HasForeignKey(m => m.GenreId)
+            .IsRequired()
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // Genre name must be unique
+        modelBuilder.Entity<Genre>()
+            .HasIndex(g => g.Name)
+            .IsUnique();
+
+        // Seed genres
+        modelBuilder.Entity<Genre>().HasData(
+            new Genre { Id = 1, Name = "Action" },
+            new Genre { Id = 2, Name = "Comedy" },
+            new Genre { Id = 3, Name = "Drama" },
+            new Genre { Id = 4, Name = "Documentary" },
+            new Genre { Id = 5, Name = "Sci-Fi" },
+            new Genre { Id = 6, Name = "Horror" },
+            new Genre { Id = 7, Name = "Thriller" },
+            new Genre { Id = 8, Name = "Romance" },
+            new Genre { Id = 9, Name = "Adventure" },
+            new Genre { Id = 10, Name = "Animation" }
+        );
     }
 }
 

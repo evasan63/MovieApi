@@ -2,6 +2,7 @@
 
 using MovieCore.DomainContracts;
 using MovieCore.DTOs;
+using MovieCore.Exceptions;
 using MovieCore.Models;
 using MovieCore.RequestFeatures;
 using MovieService.Contracts;
@@ -31,7 +32,7 @@ namespace MovieService
 
             // Filtrering
             if (!string.IsNullOrWhiteSpace(genre))
-                query = query.Where(m => m.Genre == genre);
+                query = query.Where(m => m.Genre.Name == genre);
 
             if (year.HasValue)
                 query = query.Where(m => m.Year == year.Value);
@@ -53,6 +54,10 @@ namespace MovieService
                     ? query.OrderByDescending(m => m.Duration)
                     : query.OrderBy(m => m.Duration),
 
+                "genre" => desc
+                    ? query.OrderByDescending(m => m.Genre.Name)
+                    : query.OrderBy(m => m.Genre.Name),
+
                 _ => desc
                     ? query.OrderByDescending(m => m.Title)
                     : query.OrderBy(m => m.Title)
@@ -72,8 +77,9 @@ namespace MovieService
                         Id = m.Id,
                         Title = m.Title,
                         Year = m.Year,
-                        Genre = m.Genre,
-                        Duration = m.Duration
+                        Duration = m.Duration,
+                        GenreId = m.GenreId,
+                        Genre = m.Genre.Name
                     })
                     .ToListAsync();
 
@@ -93,7 +99,8 @@ namespace MovieService
                                                     bool withReviews = false)
         {
             var query = _unitOfWork.Movies.Query()
-                .AsNoTracking();
+                .Include(m => m.Genre)
+                .AsQueryable();
 
             if (withDetails)
                 query = query.Include(m => m.Details);
@@ -115,8 +122,9 @@ namespace MovieService
                 Id = movie.Id,
                 Title = movie.Title,
                 Year = movie.Year,
-                Genre = movie.Genre,
                 Duration = movie.Duration,
+                GenreId = movie.GenreId,
+                Genre = movie.Genre.Name,
 
                 Details = withDetails && movie.Details != null
                     ? new MovieDetailsDto
@@ -157,19 +165,35 @@ namespace MovieService
         //***************************************************************************
         public async Task<MovieDto> CreateAsync(MovieCreateDto dto)
         {
+            // Kontrollera att genren finns
+            var genre = await _unitOfWork.Genres.GetAsync(dto.GenreId);
+
+            if (genre is null)
+                throw new GenreNotFoundException(dto.GenreId);
+
+            // Skapa filmen
             var movie = new Movie
             {
                 Title = dto.Title,
                 Year = dto.Year,
-                Genre = dto.Genre,
-                Duration = dto.Duration
+                Duration = dto.Duration,
+                GenreId = dto.GenreId
             };
 
             _unitOfWork.Movies.Add(movie);
 
             await _unitOfWork.CompleteAsync();
 
-            return MapToDto(movie);
+            // Returnera DTO
+            return new MovieDto
+            {
+                Id = movie.Id,
+                Title = movie.Title,
+                Year = movie.Year,
+                Duration = movie.Duration,
+                GenreId = movie.GenreId,
+                Genre = genre.Name
+            };
         }
 
         //***************************************************************************
@@ -185,10 +209,17 @@ namespace MovieService
             if (movie is null)
                 return false;
 
+            // Kontrollera att genren finns
+            var genreExists = await _unitOfWork.Genres
+                .AnyAsync(dto.GenreId);
+
+            if (!genreExists)
+                throw new GenreNotFoundException(dto.GenreId);
+
             movie.Title = dto.Title;
             movie.Year = dto.Year;
-            movie.Genre = dto.Genre;
             movie.Duration = dto.Duration;
+            movie.GenreId = dto.GenreId;
 
             await _unitOfWork.CompleteAsync();
 
@@ -357,8 +388,9 @@ namespace MovieService
                 Id = movie.Id,
                 Title = movie.Title,
                 Year = movie.Year,
-                Genre = movie.Genre,
-                Duration = movie.Duration
+                Duration = movie.Duration,
+                GenreId = movie.GenreId,
+                Genre = movie.Genre.Name
             };
         }
     }

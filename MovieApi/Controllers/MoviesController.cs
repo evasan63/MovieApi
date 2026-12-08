@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 
 using MovieApi.Extensions;
 using MovieCore.DTOs;
+using MovieCore.Exceptions;
 using MovieCore.RequestFeatures;
 using MovieService.Contracts;
 
@@ -70,13 +71,20 @@ public class MoviesController : ControllerBase
     [HttpPut("{id}")]
     public async Task<IActionResult> PutMovie(int id, MovieUpdateDto dto)
     {
-        var updated = await _serviceManager.MovieService
-            .UpdateAsync(id, dto);
+        try
+        {
+            var updated = await _serviceManager.MovieService
+                .UpdateAsync(id, dto);
 
-        if (!updated)
-            return NotFound();
+            if (!updated)
+                return NotFound();
 
-        return NoContent();
+            return NoContent();
+        }
+        catch (GenreNotFoundException ex)
+        {
+            return InvalidGenreProblem(ex);
+        }
     }
 
     //*****************************************************************************************
@@ -86,13 +94,20 @@ public class MoviesController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<MovieDto>> PostMovie(MovieCreateDto dto)
     {
-        var movie = await _serviceManager.MovieService
-            .CreateAsync(dto);
+        try
+        {
+            var movie = await _serviceManager.MovieService
+                .CreateAsync(dto);
 
-        return CreatedAtAction(
-            nameof(GetMovie),
-            new { id = movie.Id },
-            movie);
+            return CreatedAtAction(
+                nameof(GetMovie),
+                new { id = movie.Id },
+                movie);
+        }
+        catch (GenreNotFoundException ex)
+        {
+            return InvalidGenreProblem(ex);
+        }
     }
 
     //*****************************************************************************************
@@ -271,5 +286,36 @@ public class MoviesController : ControllerBase
                 "No details found for this movie. Use POST to create them.");
 
         return NoContent();
+    }
+
+    //*****************************************************************************************
+    // Method InvalidGenreProblem creates a ProblemDetails response for an invalid genre exception.
+    //*****************************************************************************************
+    private ObjectResult InvalidGenreProblem(GenreNotFoundException ex)
+    {
+        var problemDetails = new ProblemDetails
+        {
+            Type = "urn:movieapi:problem:invalid-genre",
+
+            Title = "Invalid genre",
+
+            Status = StatusCodes.Status400BadRequest,
+
+            Detail = ex.Message +
+                " Select an existing genre from /api/genres.",
+
+            Instance = Request.Path.ToString()
+        };
+
+        problemDetails.Extensions["genreId"] = ex.GenreId;
+
+        var result = new ObjectResult(problemDetails)
+        {
+            StatusCode = problemDetails.Status
+        };
+
+        result.ContentTypes.Add("application/problem+json");
+
+        return result;
     }
 }

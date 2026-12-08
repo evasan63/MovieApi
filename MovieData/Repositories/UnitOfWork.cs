@@ -11,6 +11,7 @@ namespace MovieData.Repositories
         public IReviewRepository Reviews { get; }
         public IActorRepository Actors { get; }
         public IMovieDetailsRepository MovieDetails { get; }
+        public IGenreRepository Genres { get; }
 
         public UnitOfWork(MovieApiContext context)
         {
@@ -20,6 +21,7 @@ namespace MovieData.Repositories
             Reviews = new ReviewRepository(context);
             Actors = new ActorRepository(context);
             MovieDetails = new MovieDetailsRepository(context);
+            Genres = new GenreRepository(context);
         }
 
         public async Task CompleteAsync()

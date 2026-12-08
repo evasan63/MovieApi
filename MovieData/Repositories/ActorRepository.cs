@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+
 using MovieCore.Models;
 using MovieData.Data;
 using MovieCore.DomainContracts;

@@ -35,7 +35,7 @@ namespace MovieApi.Extensions
             {
                Title = "The Matrix",
                Year = 1999,
-               Genre = "Sci-Fi",
+               GenreId = 5,
                Duration = 136,
                Details = new MovieDetails
                {
@@ -56,7 +56,7 @@ namespace MovieApi.Extensions
             {
                 Title = "Inception",
                 Year = 2010,
-                Genre = "Sci-Fi",
+                GenreId = 5,
                 Duration = 148,
                 Details = new MovieDetails
                 {
@@ -76,7 +76,7 @@ namespace MovieApi.Extensions
             {
                 Title = "The Shawshank Redemption",
                 Year = 1994,
-                Genre = "Drama",
+                GenreId = 3,
                 Duration = 142,
                 Details = new MovieDetails
                 {
@@ -97,7 +97,7 @@ namespace MovieApi.Extensions
             {
                 Title = "Forrest Gump",
                 Year = 1994,
-                Genre = "Drama",
+                GenreId = 3,
                 Duration = 142,
                 Details = new MovieDetails
                 {
@@ -118,7 +118,7 @@ namespace MovieApi.Extensions
             {
                 Title = "Untitled Project",
                 Year = 2025,
-                Genre = "Thriller",
+                GenreId = 7,
                 Duration = 110
             };
 
