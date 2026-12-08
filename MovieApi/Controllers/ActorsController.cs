@@ -1,67 +1,46 @@
 ﻿using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using MovieCore.DomainContracts;
+
+using MovieApi.Extensions;
 using MovieCore.DTOs;
-using MovieCore.Models;
+using MovieCore.RequestFeatures;
 using MovieService.Contracts;
 
-namespace MovieCore.Controllers
+namespace MovieApi.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
     public class ActorsController : ControllerBase
     {
-        //private readonly MovieApiContext _context;
-        //public ActorsController(MovieApiContext context)
-        //{
-        //    _context = context;
-        //}
-
-        //private readonly IUnitOfWork _unitOfWork;
-        //public ActorsController(IUnitOfWork unitOfWork)
-        //{
-        //    _unitOfWork = unitOfWork;
-        //}   
-
         private readonly IServiceManager _serviceManager;
-
         public ActorsController(IServiceManager serviceManager)
         {
             _serviceManager = serviceManager;
         }
 
         //*****************************************************************************************
+        // Method GetActors returns a list of actors, optionally filtered by name.
         // GET /api/actors?name=ford
         //*****************************************************************************************
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<ActorDto>>> GetActors([FromQuery] string? name)
+        public async Task<ActionResult<IEnumerable<ActorDto>>> GetActors(
+            [FromQuery] PagingParameters paging,
+            [FromQuery] string? name = null)
         {
-            //var query = _unitOfWork.Actors.Query();
+            var result = await _serviceManager.ActorService
+                .GetAllAsync(paging, name);
 
-            //if (!string.IsNullOrWhiteSpace(name))
-            //    query = query.Where(a => a.Name.Contains(name));
+            Response.AddPaginationHeader(result.Metadata);
 
-            //var actors = await query
-            //    .OrderBy(a => a.Name)
-            //    .Select(a => new ActorDto { Id = a.Id, Name = a.Name, BirthYear = a.BirthYear })
-            //    .ToListAsync();
-
-            var actors = await _serviceManager.ActorService.GetAllAsync(name);
-
-            return Ok(actors);
+            return Ok(result.Items);
         }
 
         //*****************************************************************************************
+        // Methos GetActor returns a single actor by ID.
         // GET /api/actors/3
         //*****************************************************************************************
         [HttpGet("{id}")]
         public async Task<ActionResult<ActorDto>> GetActor(int id)
         {
-            //var actor = await _unitOfWork.Actors.Query()
-            //    .Where(a => a.Id == id)
-            //    .Select(a => new ActorDto { Id = a.Id, Name = a.Name, BirthYear = a.BirthYear })
-            //    .FirstOrDefaultAsync();
-
             var actor = await _serviceManager.ActorService.GetAsync(id);
 
             return actor is null ? NotFound() : Ok(actor);
@@ -69,20 +48,13 @@ namespace MovieCore.Controllers
 
 
         //*****************************************************************************************
+        // Method PutActor updates an existing actor by ID.
         // PUT: api/actors/5
         //*****************************************************************************************
         [HttpPut("{id}")]
-        public async Task<IActionResult> PutActor(int id, ActorCreateDto dto)
+        public async Task<IActionResult> PutActor(int id, 
+                                                  ActorCreateDto dto)
         {
-            //var actor = await _unitOfWork.Actors.GetAsync(id);
-            //if (actor is null) return NotFound();
-
-            //actor.Name = dto.Name;
-            //actor.BirthYear = dto.BirthYear;
-
-            //await _unitOfWork.CompleteAsync();
-            //return NoContent();
-
             var updated = await _serviceManager.ActorService.UpdateAsync(id, dto);
 
             return updated
@@ -91,19 +63,12 @@ namespace MovieCore.Controllers
         }
 
         //*****************************************************************************************
+        // Method CreateActor creates a new actor.
         // POST /api/actors
         //*****************************************************************************************
         [HttpPost]
         public async Task<ActionResult<ActorDto>> CreateActor(ActorCreateDto dto)
         {
-            //var actor = new Actor { Name = dto.Name, BirthYear = dto.BirthYear };
-
-            //_unitOfWork.Actors.Add(actor);
-            //await _unitOfWork.CompleteAsync();
-
-            //return CreatedAtAction(nameof(GetActor), new { id = actor.Id },
-            //    new ActorDto { Id = actor.Id, Name = actor.Name, BirthYear = actor.BirthYear });
-
             var actor = await _serviceManager.ActorService.CreateAsync(dto);
 
             return CreatedAtAction(
@@ -113,22 +78,12 @@ namespace MovieCore.Controllers
         }
 
         //*****************************************************************************************
+        // Method DeleteActor deletes an existing actor by ID.
         // DELETE: api/Actors/5
         //*****************************************************************************************
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteActor(int id)
         {
-            //var actor = await _unitOfWork.Actors.GetAsync(id);
-            //if (actor == null)
-            //{
-            //    return NotFound();
-            //}
-
-            //_unitOfWork.Actors.Remove(actor);
-            //await _unitOfWork.CompleteAsync();
-
-            //return NoContent();
-
             var deleted = await _serviceManager.ActorService.DeleteAsync(id);
 
             return deleted

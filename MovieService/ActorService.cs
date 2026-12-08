@@ -1,7 +1,9 @@
 ﻿using Microsoft.EntityFrameworkCore;
+
 using MovieCore.DomainContracts;
 using MovieCore.DTOs;
 using MovieCore.Models;
+using MovieCore.RequestFeatures;
 using MovieService.Contracts;
 
 namespace MovieService
@@ -14,26 +16,70 @@ namespace MovieService
         {
             _unitOfWork = unitOfWork;
         }
-           
-        public async Task<IEnumerable<ActorDto>> GetAllAsync(
-            string? name = null)
+
+        //public async Task<IEnumerable<ActorDto>> GetAllAsync(
+        //    string? name = null)
+        //{
+        //    var query = _unitOfWork.Actors.Query();
+
+        //    if (!string.IsNullOrWhiteSpace(name))
+        //        query = query.Where(a => a.Name.Contains(name));
+
+        //    return await query
+        //        .OrderBy(a => a.Name)
+        //        .Select(a => new ActorDto
+        //        {
+        //            Id = a.Id,
+        //            Name = a.Name,
+        //            BirthYear = a.BirthYear
+        //        })
+        //        .ToListAsync();
+        //}
+
+        //***************************************************************************
+        // Method GetAllAsync for retrieving a paginated list of actors with optional
+        // filtering by name
+        //***************************************************************************
+        public async Task<PagedList<ActorDto>> GetAllAsync(PagingParameters paging,
+                                                           string? name = null)
         {
             var query = _unitOfWork.Actors.Query();
 
+            // Filtrering
             if (!string.IsNullOrWhiteSpace(name))
                 query = query.Where(a => a.Name.Contains(name));
 
-            return await query
-                .OrderBy(a => a.Name)
-                .Select(a => new ActorDto
-                {
-                    Id = a.Id,
-                    Name = a.Name,
-                    BirthYear = a.BirthYear
-                })
-                .ToListAsync();
+            // Totalt antal skådespelare
+            var totalItems = await query.CountAsync();
+
+            // Paginering
+            var skip = ((long)paging.Page - 1) * paging.PageSize;
+
+            var actors = skip >= totalItems
+                ? new List<ActorDto>()
+                : await query
+                    .OrderBy(a => a.Name)
+                    .ThenBy(a => a.Id)
+                    .Skip((int)skip)
+                    .Take(paging.PageSize)
+                    .Select(a => new ActorDto
+                    {
+                        Id = a.Id,
+                        Name = a.Name,
+                        BirthYear = a.BirthYear
+                    })
+                    .ToListAsync();
+
+            return new PagedList<ActorDto>(
+                actors,
+                totalItems,
+                paging.Page,
+                paging.PageSize);
         }
 
+        //***************************************************************************
+        // Method GetAsync for retrieving a single actor by ID
+        //***************************************************************************
         public async Task<ActorDto?> GetAsync(int id)
         {
             var actor = await _unitOfWork.Actors.Query()
@@ -46,6 +92,9 @@ namespace MovieService
             return MapToDto(actor);
         }
 
+        //***************************************************************************
+        // Method CreateAsync for creating a new actor
+        //***************************************************************************
         public async Task<ActorDto> CreateAsync(ActorCreateDto dto)
         {
             var actor = new Actor
@@ -61,6 +110,9 @@ namespace MovieService
             return MapToDto(actor);
         }
 
+        //***************************************************************************
+        // Method UpdateAsync for updating an existing actor
+        //***************************************************************************
         public async Task<bool> UpdateAsync(int id, ActorCreateDto dto)
         {
             var actor = await _unitOfWork.Actors.Query().AsTracking()
@@ -79,6 +131,9 @@ namespace MovieService
             return true;
         }
 
+        //***************************************************************************
+        // Method DeleteAsync for deleting an existing actor
+        //***************************************************************************
         public async Task<bool> DeleteAsync(int id)
         {
             var actor = await _unitOfWork.Actors.Query()
@@ -95,6 +150,9 @@ namespace MovieService
             return true;
         }
 
+        //***************************************************************************
+        // Method MapToDto for mapping an Actor entity to an ActorDto
+        //***************************************************************************
         private static ActorDto MapToDto(Actor actor)
         {
             return new ActorDto

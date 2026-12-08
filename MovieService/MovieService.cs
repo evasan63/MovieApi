@@ -1,7 +1,9 @@
 ﻿using Microsoft.EntityFrameworkCore;
+
 using MovieCore.DomainContracts;
 using MovieCore.DTOs;
 using MovieCore.Models;
+using MovieCore.RequestFeatures;
 using MovieService.Contracts;
 
 namespace MovieService
@@ -15,24 +17,85 @@ namespace MovieService
             _unitOfWork = unitOfWork;
         }
 
-        public async Task<(IEnumerable<MovieDto> Movies, int TotalCount)> GetAllAsync(
-                string? genre,
-                int? year,
-                string? search,
-                string? sortBy,
-                bool desc = false,
-                int page = 1,
-                int pageSize = 10)
+        //public async Task<(IEnumerable<MovieDto> Movies, int TotalCount)> GetAllAsync(
+        //        string? genre,
+        //        int? year,
+        //        string? search,
+        //        string? sortBy,
+        //        bool desc = false,
+        //        int page = 1,
+        //        int pageSize = 10)
+        //{
+        //    if (page < 1)
+        //        page = 1;
+
+        //    if (pageSize < 1 || pageSize > 100)
+        //        pageSize = 10;
+
+        //    var query = _unitOfWork.Movies.Query()
+        //        .AsNoTracking();
+
+        //    if (!string.IsNullOrWhiteSpace(genre))
+        //        query = query.Where(m => m.Genre == genre);
+
+        //    if (year.HasValue)
+        //        query = query.Where(m => m.Year == year.Value);
+
+        //    if (!string.IsNullOrWhiteSpace(search))
+        //        query = query.Where(m => m.Title.Contains(search));
+
+        //    var orderedQuery = (sortBy?.ToLower(), desc) switch
+        //    {
+        //        ("year", false) =>
+        //            query.OrderBy(m => m.Year),
+
+        //        ("year", true) =>
+        //            query.OrderByDescending(m => m.Year),
+
+        //        ("duration", false) =>
+        //            query.OrderBy(m => m.Duration),
+
+        //        ("duration", true) =>
+        //            query.OrderByDescending(m => m.Duration),
+
+        //        (_, true) =>
+        //            query.OrderByDescending(m => m.Title),
+
+        //        _ => query.OrderBy(m => m.Title)
+        //    };
+
+        //    var total = await query.CountAsync();
+
+        //    var movies = await orderedQuery
+        //        .ThenBy(m => m.Id)
+        //        .Skip((page - 1) * pageSize)
+        //        .Take(pageSize)
+        //        .Select(m => new MovieDto
+        //        {
+        //            Id = m.Id,
+        //            Title = m.Title,
+        //            Year = m.Year,
+        //            Genre = m.Genre,
+        //            Duration = m.Duration
+        //        })
+        //        .ToListAsync();
+
+        //    return (movies, total);
+        //}
+
+        //***************************************************************************
+        // Method GetAllAsync with PagingParameters
+        //***************************************************************************
+        public async Task<PagedList<MovieDto>> GetAllAsync(PagingParameters paging,
+                                                           string? genre = null,
+                                                           int? year = null,
+                                                           string? search = null,
+                                                           string? sortBy = null,
+                                                           bool desc = false)
         {
-            if (page < 1)
-                page = 1;
+            var query = _unitOfWork.Movies.Query();
 
-            if (pageSize < 1 || pageSize > 100)
-                pageSize = 10;
-
-            var query = _unitOfWork.Movies.Query()
-                .AsNoTracking();
-
+            // Filtrering
             if (!string.IsNullOrWhiteSpace(genre))
                 query = query.Where(m => m.Genre == genre);
 
@@ -42,50 +105,58 @@ namespace MovieService
             if (!string.IsNullOrWhiteSpace(search))
                 query = query.Where(m => m.Title.Contains(search));
 
-            var orderedQuery = (sortBy?.ToLower(), desc) switch
+            // Totalt antal objekt efter filtrering
+            var totalItems = await query.CountAsync();
+
+            // Sortering
+            var orderedQuery = sortBy?.ToLowerInvariant() switch
             {
-                ("year", false) =>
-                    query.OrderBy(m => m.Year),
+                "year" => desc
+                    ? query.OrderByDescending(m => m.Year)
+                    : query.OrderBy(m => m.Year),
 
-                ("year", true) =>
-                    query.OrderByDescending(m => m.Year),
+                "duration" => desc
+                    ? query.OrderByDescending(m => m.Duration)
+                    : query.OrderBy(m => m.Duration),
 
-                ("duration", false) =>
-                    query.OrderBy(m => m.Duration),
-
-                ("duration", true) =>
-                    query.OrderByDescending(m => m.Duration),
-
-                (_, true) =>
-                    query.OrderByDescending(m => m.Title),
-
-                _ => query.OrderBy(m => m.Title)
+                _ => desc
+                    ? query.OrderByDescending(m => m.Title)
+                    : query.OrderBy(m => m.Title)
             };
 
-            var total = await query.CountAsync();
+            // Paginering
+            var skip = ((long)paging.Page - 1) * paging.PageSize;
 
-            var movies = await orderedQuery
-                .ThenBy(m => m.Id)
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
-                .Select(m => new MovieDto
-                {
-                    Id = m.Id,
-                    Title = m.Title,
-                    Year = m.Year,
-                    Genre = m.Genre,
-                    Duration = m.Duration
-                })
-                .ToListAsync();
+            var movies = skip >= totalItems
+                ? new List<MovieDto>()
+                : await orderedQuery
+                    .ThenBy(m => m.Id)
+                    .Skip((int)skip)
+                    .Take(paging.PageSize)
+                    .Select(m => new MovieDto
+                    {
+                        Id = m.Id,
+                        Title = m.Title,
+                        Year = m.Year,
+                        Genre = m.Genre,
+                        Duration = m.Duration
+                    })
+                    .ToListAsync();
 
-            return (movies, total);
+            return new PagedList<MovieDto>(
+                movies,
+                totalItems,
+                paging.Page,
+                paging.PageSize);
         }
 
-        public async Task<MovieDetailDto?> GetAsync(
-            int id,
-            bool withDetails = false,
-            bool withActors = false,
-            bool withReviews = false)
+        //***************************************************************************
+        // Method GetAsync with optional parameters for details, actors, and reviews
+        //***************************************************************************
+        public async Task<MovieDetailDto?> GetAsync(int id,
+                                                    bool withDetails = false,
+                                                    bool withActors = false,
+                                                    bool withReviews = false)
         {
             var query = _unitOfWork.Movies.Query()
                 .AsNoTracking();
@@ -147,8 +218,10 @@ namespace MovieService
             };
         }
 
-        public async Task<MovieDto> CreateAsync(
-            MovieCreateDto dto)
+        //***************************************************************************
+        // Method CreateAsync for creating a new movie
+        //***************************************************************************
+        public async Task<MovieDto> CreateAsync(MovieCreateDto dto)
         {
             var movie = new Movie
             {
@@ -165,8 +238,11 @@ namespace MovieService
             return MapToDto(movie);
         }
 
-        public async Task<bool> UpdateAsync(
-            int id, MovieUpdateDto dto)
+        //***************************************************************************
+        // Method UpdateAsync for updating an existing movie
+        //***************************************************************************
+        public async Task<bool> UpdateAsync(int id, 
+                                            MovieUpdateDto dto)
         {
             var movie = await _unitOfWork.Movies.Query()
                 .AsTracking()
@@ -185,6 +261,9 @@ namespace MovieService
             return true;
         }
 
+        //***************************************************************************
+        // Method DeleteAsync for deleting an existing movie
+        //***************************************************************************
         public async Task<bool> DeleteAsync(int id)
         {
             var movie = await _unitOfWork.Movies.Query()
@@ -201,8 +280,11 @@ namespace MovieService
             return true;
         }
 
-        public async Task<ServiceStatus> AddActorAsync(
-            int movieId, int actorId)
+        //***************************************************************************
+        // Method AddActorAsync for adding an actor to a movie
+        //***************************************************************************
+        public async Task<ServiceStatus> AddActorAsync(int movieId, 
+                                                       int actorId)
         {
             var movie = await _unitOfWork.Movies.Query()
                 .AsTracking()
@@ -229,8 +311,11 @@ namespace MovieService
             return ServiceStatus.Success;
         }
 
-        public async Task<ServiceStatus> RemoveActorAsync(
-            int movieId, int actorId)
+        //***************************************************************************
+        // Method RemoveActorAsync for removing an actor from a movie
+        //***************************************************************************
+        public async Task<ServiceStatus> RemoveActorAsync(int movieId, 
+                                                          int actorId)
         {
             var movie = await _unitOfWork.Movies.Query()
                 .AsTracking()
@@ -253,6 +338,9 @@ namespace MovieService
             return ServiceStatus.Success;
         }
 
+        //***************************************************************************
+        // Method GetDetailsAsync for retrieving details of a movie
+        //***************************************************************************
         public Task<MovieDetailDto?> GetDetailsAsync(int id)
         {
             return GetAsync(
@@ -262,10 +350,12 @@ namespace MovieService
                 withReviews: true);
         }
 
-        public async Task<(
-            ServiceStatus Status, MovieDetailsDto? Details)>
-            CreateDetailsAsync(
-                int id, MovieDetailsInputDto dto)
+        //***************************************************************************
+        // Method CreateDetailsAsync for creating details for a movie
+        //***************************************************************************
+        public async Task<(ServiceStatus Status, MovieDetailsDto? Details)>
+            CreateDetailsAsync(int id, 
+                               MovieDetailsInputDto dto)
         {
             var exists = await _unitOfWork.Movies.Query()
                 .AnyAsync(m => m.Id == id);
@@ -300,8 +390,11 @@ namespace MovieService
             });
         }
 
-        public async Task<bool> UpdateDetailsAsync(
-            int id, MovieDetailsInputDto dto)
+        //***************************************************************************
+        // Method UpdateDetailsAsync for updating details of a movie
+        //***************************************************************************
+        public async Task<bool> UpdateDetailsAsync(int id, 
+                                                   MovieDetailsInputDto dto)
         {
             var details = await _unitOfWork.MovieDetails
                 .Query()
@@ -320,6 +413,9 @@ namespace MovieService
             return true;
         }
 
+        //***************************************************************************
+        // Method MapToDto for mapping a Movie entity to a MovieDto
+        //***************************************************************************
         private static MovieDto MapToDto(Movie movie)
         {
             return new MovieDto

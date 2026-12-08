@@ -3,7 +3,7 @@ using Scalar.AspNetCore;
 
 using MovieCore.DomainContracts;
 using MovieData.Data;
-using MovieData.Extensions;
+using MovieApi.Extensions;
 using MovieData.Repositories;
 using MovieService.Contracts;
 using MovieService;

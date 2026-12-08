@@ -1,8 +1,9 @@
 ﻿using Microsoft.EntityFrameworkCore;
+
 using MovieData.Data;
 using MovieCore.Models;
 
-namespace MovieData.Extensions
+namespace MovieApi.Extensions
 {
     public static class SeedExtensions
     {

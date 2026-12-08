@@ -1,4 +1,5 @@
 ﻿using MovieCore.DTOs;
+using MovieCore.RequestFeatures;
 
 namespace MovieService.Contracts
 {
@@ -9,8 +10,9 @@ namespace MovieService.Contracts
         //Task<ReviewDto> CreateAsync(ReviewCreateDto dto);
         Task<bool> UpdateAsync(int id, ReviewDto dto);
         Task<bool> DeleteAsync(int id);
-        Task<IEnumerable<ReviewDto>?> GetAllAsync(
-                int movieId, int? minRating = null);
+        Task<PagedList<ReviewDto>?> GetAllAsync(int movieId,
+                                                PagingParameters paging,
+                                                int? minRating = null);
 
         Task<ReviewDto?> CreateAsync(
                 int movieId, ReviewCreateDto dto);

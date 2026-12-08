@@ -1,10 +1,12 @@
 ﻿using MovieCore.DTOs;
+using MovieCore.RequestFeatures;
 
 namespace MovieService.Contracts
 {
     public interface IActorService
     {
-        Task<IEnumerable<ActorDto>> GetAllAsync(string? name = null);
+        Task<PagedList<ActorDto>> GetAllAsync(PagingParameters paging, 
+                                              string? name = null);
 
         Task<ActorDto?> GetAsync(int id);
         Task<ActorDto> CreateAsync(ActorCreateDto dto);
