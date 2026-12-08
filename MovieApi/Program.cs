@@ -5,6 +5,8 @@ using MovieCore.DomainContracts;
 using MovieData.Data;
 using MovieData.Extensions;
 using MovieData.Repositories;
+using MovieService.Contracts;
+using MovieService;
 
 namespace MovieApi
 {
@@ -28,9 +30,9 @@ namespace MovieApi
             builder.Services.AddEndpointsApiExplorer();
             //builder.Services.AddSwaggerGen();
 
-            // Skapar en instans per HTTP-request, eftersom Entity Framework Core registrerar
-            // DbContext som Scoped när du använder AddDbContext.
+            // Skapar en instans per HTTP-request
             builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+            builder.Services.AddScoped<IServiceManager, ServiceManager>(); 
 
             var app = builder.Build();
 

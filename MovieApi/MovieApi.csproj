@@ -23,7 +23,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\MovieCore\MovieCore.csproj" />
     <ProjectReference Include="..\MovieData\MovieData.csproj" />
+    <ProjectReference Include="..\MovieService.Contracts\MovieService.Contracts.csproj" />
+    <ProjectReference Include="..\MovieService\MovieService.csproj" />
   </ItemGroup>
 
 </Project>

@@ -12,7 +12,8 @@ namespace MovieCore.DTOs
         public string Language { get; set; } = string.Empty;
 
         [Range(0, 10_000_000_000)]
-        public int Budget { get; set; }
-        public MovieDetails? Details { get; set; }
+        public decimal Budget { get; set; }
+
+        //public MovieDetails? Details { get; set; }
     }
 }
