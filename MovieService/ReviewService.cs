@@ -2,8 +2,10 @@
 
 using MovieCore.DomainContracts;
 using MovieCore.DTOs;
+using MovieCore.Exceptions;
 using MovieCore.Models;
 using MovieCore.RequestFeatures;
+using MovieCore.Rules;
 using MovieService.Contracts;
 
 namespace MovieService
@@ -91,9 +93,34 @@ namespace MovieService
         //***************************************************************************
         public async Task<ReviewDto?> CreateAsync(int movieId, ReviewCreateDto dto)
         {
+            // Kontrollera att filmen finns
+            var movie = await _unitOfWork.Movies.Query()
+                .FirstOrDefaultAsync(m => m.Id == movieId);
+
+            if (movie is null)
+                return null;
+
+            // Beräkna hur många recensioner filmen får ha
+            var maxReviews = MovieRules.GetMaxReviews(movie.Year);
+
+            // Räkna befintliga recensioner
+            var reviewCount = await _unitOfWork.Reviews.Query()
+                .CountAsync(r => r.MovieId == movieId);
+
+            // Kontrollera affärsregeln
+            if (reviewCount >= maxReviews)
+            {
+                throw new BusinessRuleException(
+                    "REVIEW_LIMIT_REACHED",
+                    $"The movie '{movie.Title}' may have a maximum " +
+                    $"of {maxReviews} reviews. " +
+                    $"It currently has {reviewCount} reviews.");
+            }
+
             var review = new Review
             {
                 MovieId = movieId,
+                ReviewerName = dto.ReviewerName,
                 Comment = dto.Comment,
                 Rating = dto.Rating
             };
@@ -102,7 +129,13 @@ namespace MovieService
 
             await _unitOfWork.CompleteAsync();
 
-            return MapToDto(review);
+            return new ReviewDto
+            {
+                Id = review.Id,
+                ReviewerName = review.ReviewerName,
+                Comment = review.Comment,
+                Rating = review.Rating
+            };
         }
 
         //***************************************************************************

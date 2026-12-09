@@ -145,7 +145,9 @@ namespace MovieData.Migrations
 
                     b.Property<string>("Title")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .UseCollation("Latin1_General_100_CI_AS");
 
                     b.Property<int>("Year")
                         .HasColumnType("int");
@@ -153,6 +155,10 @@ namespace MovieData.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("GenreId");
+
+                    b.HasIndex("Title")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Movies_Title");
 
                     b.ToTable("Movies");
                 });
@@ -185,7 +191,10 @@ namespace MovieData.Migrations
                     b.HasIndex("MovieId")
                         .IsUnique();
 
-                    b.ToTable("MovieDetails");
+                    b.ToTable("MovieDetails", t =>
+                        {
+                            t.HasCheckConstraint("CK_MovieDetails_Budget", "[Budget] >= 0");
+                        });
                 });
 
             modelBuilder.Entity("MovieCore.Models.Review", b =>

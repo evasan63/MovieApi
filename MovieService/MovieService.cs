@@ -5,6 +5,7 @@ using MovieCore.DTOs;
 using MovieCore.Exceptions;
 using MovieCore.Models;
 using MovieCore.RequestFeatures;
+using MovieCore.Rules;
 using MovieService.Contracts;
 
 namespace MovieService
@@ -171,10 +172,13 @@ namespace MovieService
             if (genre is null)
                 throw new GenreNotFoundException(dto.GenreId);
 
+            // Kontrollera att filmtiteln är unik
+            await ValidateUniqueTitleAsync(dto.Title);
+
             // Skapa filmen
             var movie = new Movie
             {
-                Title = dto.Title,
+                Title = dto.Title.Trim(),
                 Year = dto.Year,
                 Duration = dto.Duration,
                 GenreId = dto.GenreId
@@ -185,15 +189,7 @@ namespace MovieService
             await _unitOfWork.CompleteAsync();
 
             // Returnera DTO
-            return new MovieDto
-            {
-                Id = movie.Id,
-                Title = movie.Title,
-                Year = movie.Year,
-                Duration = movie.Duration,
-                GenreId = movie.GenreId,
-                Genre = genre.Name
-            };
+            return MapToDto(movie);
         }
 
         //***************************************************************************
@@ -204,17 +200,57 @@ namespace MovieService
         {
             var movie = await _unitOfWork.Movies.Query()
                 .AsTracking()
+                .Include(m => m.Genre)
+                .Include(m => m.Actors)
+                .Include(m => m.Details)
                 .FirstOrDefaultAsync(m => m.Id == id);
 
             if (movie is null)
                 return false;
 
             // Kontrollera att genren finns
-            var genreExists = await _unitOfWork.Genres
-                .AnyAsync(dto.GenreId);
+            var genre = await _unitOfWork.Genres
+                .GetAsync(dto.GenreId);
 
-            if (!genreExists)
+            if (genre is null)
                 throw new GenreNotFoundException(dto.GenreId);
+
+            // Kontrollera unik filmtitel
+            await ValidateUniqueTitleAsync(dto.Title, id);
+
+            // Kontrollera antal recensioner
+            var reviewCount = await _unitOfWork.Reviews.Query()
+                .CountAsync(r => r.MovieId == id);
+
+            var maxReviews = MovieRules.GetMaxReviews(dto.Year);
+
+            if (reviewCount > maxReviews)
+            {
+                throw new BusinessRuleException(
+                    "REVIEW_LIMIT_EXCEEDED",
+                    $"A movie from {dto.Year} may have a maximum " +
+                    $"of {maxReviews} reviews. " +
+                    $"This movie currently has {reviewCount} reviews.");
+            }
+
+            // Kontrollera antal skådespelare
+            if (MovieRules.IsDocumentary(genre.Name)
+                && movie.Actors.Count > MovieRules.MaxDocumentaryActors)
+            {
+                throw new BusinessRuleException(
+                    "DOCUMENTARY_ACTOR_LIMIT",
+                    "A documentary may not have more than 10 actors.");
+            }
+
+            // Kontrollera befintlig budget mot den nya genren
+            if (movie.Details is not null)
+            {
+                ValidateBudget(
+                    movie.Details.Budget,
+                    genre.Name);
+            }
+
+            // Alla affärsregler är godkända
 
             movie.Title = dto.Title;
             movie.Year = dto.Year;
@@ -252,9 +288,10 @@ namespace MovieService
                                                        int actorId)
         {
             var movie = await _unitOfWork.Movies.Query()
-                .AsTracking()
-                .Include(m => m.Actors)
-                .FirstOrDefaultAsync(m => m.Id == movieId);
+                   .AsTracking()
+                   .Include(m => m.Genre)
+                   .Include(m => m.Actors)
+                   .FirstOrDefaultAsync(m => m.Id == movieId);
 
             if (movie is null)
                 return ServiceStatus.MovieNotFound;
@@ -266,8 +303,26 @@ namespace MovieService
             if (actor is null)
                 return ServiceStatus.ActorNotFound;
 
+            // Affärsregel 2:
+            // En skådespelare får inte tilldelas samma film två gånger
             if (movie.Actors.Any(a => a.Id == actorId))
-                return ServiceStatus.Conflict;
+            {
+                throw new BusinessRuleException(
+                    "ACTOR_ALREADY_ASSIGNED",
+                    $"The actor '{actor.Name}' is already " +
+                    $"assigned to the movie '{movie.Title}'.");
+            }
+
+            // Affärsregel 5:
+            // Dokumentärer får max ha 10 skådespelare
+            if (MovieRules.IsDocumentary(movie.Genre.Name)
+                && movie.Actors.Count >= MovieRules.MaxDocumentaryActors)
+            {
+                throw new BusinessRuleException(
+                    "DOCUMENTARY_ACTOR_LIMIT",
+                    $"A documentary may have a maximum of " +
+                    $"{MovieRules.MaxDocumentaryActors} actors.");
+            }
 
             movie.Actors.Add(actor);
 
@@ -322,10 +377,11 @@ namespace MovieService
             CreateDetailsAsync(int id, 
                                MovieDetailsInputDto dto)
         {
-            var exists = await _unitOfWork.Movies.Query()
-                .AnyAsync(m => m.Id == id);
+            var movie = await _unitOfWork.Movies.Query()
+                .Include(m => m.Genre)
+                .FirstOrDefaultAsync(m => m.Id == id);
 
-            if (!exists)
+            if (movie is null)
                 return (ServiceStatus.MovieNotFound, null);
 
             var detailsExist = await _unitOfWork.MovieDetails
@@ -334,6 +390,9 @@ namespace MovieService
 
             if (detailsExist)
                 return (ServiceStatus.Conflict, null);
+
+            // Kontrollera budgetreglerna
+            ValidateBudget(dto.Budget, movie.Genre.Name);
 
             var details = new MovieDetails
             {
@@ -364,10 +423,16 @@ namespace MovieService
             var details = await _unitOfWork.MovieDetails
                 .Query()
                 .AsTracking()
+                .Include(d => d.Movie)
+                .ThenInclude(m => m!.Genre)
                 .FirstOrDefaultAsync(d => d.MovieId == id);
 
             if (details is null)
                 return false;
+
+            // Kontrollera budgetreglerna
+            ValidateBudget(dto.Budget,
+                           details.Movie!.Genre.Name);
 
             details.Synopsis = dto.Synopsis;
             details.Language = dto.Language;
@@ -389,9 +454,60 @@ namespace MovieService
                 Title = movie.Title,
                 Year = movie.Year,
                 Duration = movie.Duration,
-                GenreId = movie.GenreId,
-                Genre = movie.Genre.Name
+                GenreId = movie.GenreId
+                //Genre = movie.Genre.Name
             };
+        }
+
+        //***************************************************************************
+        // Method ValidateBudget for validating the budget of a movie
+        //***************************************************************************
+        private static void ValidateBudget(decimal budget,
+                                           string genre)
+        {
+            if (budget < 0)
+            {
+                throw new BusinessValidationException(
+                    "NEGATIVE_BUDGET",
+                    "The budget cannot be negative.");
+            }
+
+            if (MovieRules.IsDocumentary(genre)
+                && budget > MovieRules.MaxDocumentaryBudget)
+            {
+                throw new BusinessValidationException(
+                    "DOCUMENTARY_BUDGET_LIMIT",
+                    $"A documentary may not have a budget " +
+                    $"greater than {MovieRules.MaxDocumentaryBudget}.");
+            }
+        }
+
+        //***************************************************************************
+        // Method ValidateUniqueTitleAsync for validating the uniqueness of a movie title
+        //***************************************************************************
+        private async Task ValidateUniqueTitleAsync(string title,
+                                                    int? excludeMovieId = null)
+        {
+            var normalizedTitle = title.Trim().ToUpperInvariant();
+
+            var query = _unitOfWork.Movies.Query()
+                .Where(m =>
+                    m.Title.Trim().ToUpper() == normalizedTitle);
+
+            // Vid uppdatering ska filmen inte jämföras
+            // med sig själv
+            if (excludeMovieId.HasValue)
+            {
+                query = query.Where(
+                    m => m.Id != excludeMovieId.Value);
+            }
+
+            if (await query.AnyAsync())
+            {
+                throw new BusinessRuleException(
+                    "DUPLICATE_MOVIE_TITLE",
+                    $"A movie with the title '{title}' already exists.");
+            }
         }
     }
 }

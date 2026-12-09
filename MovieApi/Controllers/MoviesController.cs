@@ -71,20 +71,13 @@ public class MoviesController : ControllerBase
     [HttpPut("{id}")]
     public async Task<IActionResult> PutMovie(int id, MovieUpdateDto dto)
     {
-        try
-        {
-            var updated = await _serviceManager.MovieService
-                .UpdateAsync(id, dto);
+        var updated = await _serviceManager.MovieService
+            .UpdateAsync(id, dto);
 
-            if (!updated)
-                return NotFound();
+        if (!updated)
+            return NotFound();
 
-            return NoContent();
-        }
-        catch (GenreNotFoundException ex)
-        {
-            return InvalidGenreProblem(ex);
-        }
+        return NoContent();
     }
 
     //*****************************************************************************************
@@ -94,20 +87,13 @@ public class MoviesController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<MovieDto>> PostMovie(MovieCreateDto dto)
     {
-        try
-        {
-            var movie = await _serviceManager.MovieService
-                .CreateAsync(dto);
+        var movie = await _serviceManager.MovieService
+            .CreateAsync(dto);
 
-            return CreatedAtAction(
-                nameof(GetMovie),
-                new { id = movie.Id },
-                movie);
-        }
-        catch (GenreNotFoundException ex)
-        {
-            return InvalidGenreProblem(ex);
-        }
+        return CreatedAtAction(
+            nameof(GetMovie),
+            new { id = movie.Id },
+            movie);
     }
 
     //*****************************************************************************************

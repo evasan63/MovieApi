@@ -49,6 +49,22 @@ public class MovieApiContext : DbContext
             .HasIndex(g => g.Name)
             .IsUnique();
 
+        modelBuilder.Entity<Movie>()
+            .Property(m => m.Title)
+            .HasMaxLength(100)
+            .IsRequired()
+            .UseCollation("Latin1_General_100_CI_AS");
+
+        modelBuilder.Entity<Movie>()
+            .HasIndex(m => m.Title)
+            .IsUnique()
+            .HasDatabaseName("UX_Movies_Title");
+
+        modelBuilder.Entity<MovieDetails>()
+            .ToTable(table => 
+                table.HasCheckConstraint("CK_MovieDetails_Budget",
+                                         "[Budget] >= 0"));
+
         // Seed genres
         modelBuilder.Entity<Genre>().HasData(
             new Genre { Id = 1, Name = "Action" },

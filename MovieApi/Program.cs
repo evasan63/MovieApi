@@ -4,6 +4,7 @@ using Scalar.AspNetCore;
 using MovieCore.DomainContracts;
 using MovieData.Data;
 using MovieApi.Extensions;
+using MovieApi.ExceptionHandlers;
 using MovieData.Repositories;
 using MovieService.Contracts;
 using MovieService;
@@ -32,9 +33,15 @@ namespace MovieApi
 
             // Skapar en instans per HTTP-request
             builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
-            builder.Services.AddScoped<IServiceManager, ServiceManager>(); 
+            builder.Services.AddScoped<IServiceManager, ServiceManager>();
+
+            builder.Services.AddProblemDetails();
+
+            builder.Services.AddExceptionHandler<BusinessExceptionHandler>();
 
             var app = builder.Build();
+
+            app.UseExceptionHandler();
 
             // Configure the HTTP request pipeline.
             if (app.Environment.IsDevelopment())
