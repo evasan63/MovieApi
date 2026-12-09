@@ -1,10 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
-using MovieCore.DomainContracts;
-using MovieData.Data;
+using MovieApi.BackgroundServices;
 using MovieApi.Extensions;
 using MovieApi.ExceptionHandlers;
+using MovieCore.DomainContracts;
+using MovieData.Data;
 using MovieData.Repositories;
 using MovieService.Contracts;
 using MovieService;
@@ -38,6 +39,12 @@ namespace MovieApi
             builder.Services.AddProblemDetails();
 
             builder.Services.AddExceptionHandler<BusinessExceptionHandler>();
+
+            builder.Services.AddScoped<IReviewCleanupService,
+                                       ReviewCleanupService>();
+
+            builder.Services.AddHostedService<
+                ReviewCleanupBackgroundService>();
 
             var app = builder.Build();
 

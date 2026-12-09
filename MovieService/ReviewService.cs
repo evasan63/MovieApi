@@ -122,7 +122,8 @@ namespace MovieService
                 MovieId = movieId,
                 ReviewerName = dto.ReviewerName,
                 Comment = dto.Comment,
-                Rating = dto.Rating
+                Rating = dto.Rating,
+                CreatedAt = DateTime.UtcNow
             };
 
             _unitOfWork.Reviews.Add(review);

@@ -10,5 +10,6 @@ namespace MovieCore.Models
         public int Rating { get; set; }
         public int MovieId { get; set; }
         public Movie? Movie { get; set; } = null;
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     }
 }
