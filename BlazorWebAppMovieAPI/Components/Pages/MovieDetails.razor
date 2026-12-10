@@ -1,0 +1,193 @@
+﻿@page "/movies/{Id:int}"
+
+@using MovieCore.DTOs
+@using BlazorWebAppMovieAPI.Services
+
+@inject IMovieApiService MovieService
+@inject ILogger<MovieDetails> Logger
+
+<PageTitle>Movie Details</PageTitle>
+
+<a href="/movies" class="btn btn-outline-secondary mb-3">
+    Back to movies
+</a>
+
+@if (isLoading)
+{
+    <p>Loading movie...</p>
+}
+else if (errorMessage is not null)
+{
+    <div class="alert alert-danger">
+        @errorMessage
+    </div>
+
+    <button class="btn btn-primary"
+            @onclick="LoadMovieAsync">
+        Try again
+    </button>
+}
+else if (movie is null)
+{
+    <div class="alert alert-warning">
+        Movie not found.
+    </div>
+}
+else
+{
+    <h2>@movie.Title</h2>
+
+    <p class="text-muted">
+        @movie.Year |
+        @movie.Genre |
+        @movie.Duration min
+    </p>
+
+    @* Movie Details *@
+
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5>Movie Details</h5>
+        </div>
+
+        <div class="card-body">
+            @if (movie.Details is not null)
+            {
+                <p>@movie.Details.Synopsis</p>
+
+                <dl class="row">
+                    <dt class="col-sm-3">Language</dt>
+                    <dd class="col-sm-9">
+                        @movie.Details.Language
+                    </dd>
+
+                    <dt class="col-sm-3">Budget</dt>
+                    <dd class="col-sm-9">
+                        @movie.Details.Budget.ToString("N0")
+                    </dd>
+                </dl>
+            }
+            else
+            {
+                <p>No movie details available.</p>
+            }
+        </div>
+    </div>
+
+    @* Actors *@
+
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5>Actors</h5>
+        </div>
+
+        <div class="card-body">
+            @if (movie.Actors is not null &&
+                 movie.Actors.Any())
+            {
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Birth Year</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @foreach (var actor in movie.Actors)
+                        {
+                            <tr @key="actor.Id">
+                                <td>@actor.Name</td>
+                                <td>@actor.BirthYear</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            else
+            {
+                <p>No actors registered.</p>
+            }
+        </div>
+    </div>
+
+    @* Reviews *@
+
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5>Reviews</h5>
+        </div>
+
+        <div class="card-body">
+            @if (movie.Reviews is not null &&
+                 movie.Reviews.Any())
+            {
+                @foreach (var review in movie.Reviews)
+                {
+                    <div class="border-bottom pb-3 mb-3"
+                         @key="review.Id">
+
+                        <div class="d-flex
+                            justify-content-between">
+
+                            <strong>
+                                @review.ReviewerName
+                            </strong>
+
+                            <span class="text-warning">
+                                Rating: @review.Rating
+                            </span>
+                        </div>
+
+                        <p class="mt-2">
+                            @review.Comment
+                        </p>
+                    </div>
+                }
+            }
+            else
+            {
+                <p>No reviews available.</p>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private MovieDetailDto? movie;
+    private bool isLoading;
+    private string? errorMessage;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadMovieAsync();
+    }
+
+    private async Task LoadMovieAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+        movie = null;
+
+        try
+        {
+            movie = await MovieService.GetMovieAsync(Id);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex,
+                "Failed to load movie with Id {MovieId}", Id);
+
+            errorMessage =
+                "Unable to load movie. Please try again later.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}
+

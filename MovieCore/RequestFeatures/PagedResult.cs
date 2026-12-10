@@ -1,6 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿using System.Text.Json.Serialization;
 
 namespace MovieCore.RequestFeatures
 {
@@ -10,6 +8,17 @@ namespace MovieCore.RequestFeatures
 
         public PaginationMetadata Metadata { get; }
 
+        // Constructor for JSON deserialization
+        [JsonConstructor]
+        public PagedResult(
+            IReadOnlyList<T> items,
+            PaginationMetadata metadata)
+        {
+            Items = items;
+            Metadata = metadata;
+        }
+
+        // Constructor for pagination
         public PagedResult(
             IReadOnlyList<T> items,
             int totalItems,

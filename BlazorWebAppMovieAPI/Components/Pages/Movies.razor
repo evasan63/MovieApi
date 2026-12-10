@@ -1,0 +1,191 @@
+﻿@page "/movies"
+@rendermode InteractiveServer
+
+@using MovieCore.DTOs
+@using MovieCore.RequestFeatures
+@using BlazorWebAppMovieAPI.Services
+
+@inject IMovieApiService MovieService
+@inject ILogger<Movies> Logger
+
+<PageTitle>Movies</PageTitle>
+
+<h3>Movies</h3>
+
+<div class="mb-3">
+    <label for="pageSize" class="form-label">
+        Movies per page:
+    </label>
+
+    <select id="pageSize"
+            class="form-select w-auto"
+            @bind="pageSize"
+            @bind:after="ChangePageSizeAsync"
+            disabled="@isLoading">
+
+        <option value="5">5</option>
+        <option value="10">10</option>
+        <option value="20">20</option>
+        <option value="50">50</option>
+    </select>
+</div>
+
+@if (isLoading)
+{
+    <p>Loading movies...</p>
+}
+else if (errorMessage is not null)
+{
+    <div class="alert alert-danger">
+        @errorMessage
+    </div>
+
+    <button class="btn btn-primary"
+            @onclick="LoadMoviesAsync">
+        Try again
+    </button>
+}
+else if (movies.Count == 0)
+{
+    <p>No movies found.</p>
+}
+else
+{
+    <table class="table table-striped table-hover">
+        <thead>
+            <tr>
+                <th>Id</th>
+                <th>Title</th>
+                <th>Year</th>
+                <th>Genre</th>
+                <th>Duration</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @foreach (var movie in movies)
+            {
+                <tr @key="movie.Id">
+                    <td>@movie.Id</td>
+                    <td>@movie.Title</td>
+                    <td>@movie.Year</td>
+                    <td>@movie.Genre</td>
+                    <td>@movie.Duration min</td>
+                    <td>
+                        <a href="@($"/movies/{movie.Id}")"
+                           class="btn btn-outline-primary btn-sm">
+                            Details
+                        </a>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    @if (metadata is not null)
+    {
+        <div class="d-flex justify-content-between
+            align-items-center mt-3">
+
+            <button class="btn btn-outline-primary"
+                    @onclick="PreviousPageAsync"
+                    disabled="@(isLoading || currentPage <= 1)">
+                Previous
+            </button>
+
+            <span>
+                Page @metadata.CurrentPage
+                of @metadata.TotalPages
+            </span>
+
+            <button class="btn btn-outline-primary"
+                    @onclick="NextPageAsync"
+                    disabled="@(isLoading ||
+                                currentPage >= metadata.TotalPages)">
+                Next
+            </button>
+        </div>
+
+        <p class="text-muted mt-3">
+            Total movies: @metadata.TotalItems
+        </p>
+    }
+}
+
+@code {
+    private List<MovieDto> movies = new();
+    private PaginationMetadata? metadata;
+
+    private int currentPage = 1;
+    private int pageSize = 10;
+
+    private bool isLoading;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadMoviesAsync();
+    }
+
+    private async Task LoadMoviesAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+
+        try
+        {
+            var result = await MovieService.GetMoviesAsync(
+                currentPage,
+                pageSize);
+
+            movies = result.Items.ToList();
+            metadata = result.Metadata;
+
+            currentPage = metadata.CurrentPage;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex,
+                "Failed to load movies. Page: {Page}, PageSize: {PageSize}",
+                currentPage,
+                pageSize);
+
+            errorMessage =
+                "Unable to load movies. Please try again later.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task PreviousPageAsync()
+    {
+        if (isLoading || currentPage <= 1)
+            return;
+
+        currentPage--;
+
+        await LoadMoviesAsync();
+    }
+
+    private async Task NextPageAsync()
+    {
+        if (isLoading ||
+            metadata is null ||
+            currentPage >= metadata.TotalPages)
+            return;
+
+        currentPage++;
+
+        await LoadMoviesAsync();
+    }
+
+    private async Task ChangePageSizeAsync()
+    {
+        currentPage = 1;
+
+        await LoadMoviesAsync();
+    }
+}
