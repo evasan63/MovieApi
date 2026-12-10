@@ -1,4 +1,6 @@
-﻿using MovieCore.DTOs;
+﻿using Microsoft.AspNetCore.JsonPatch.SystemTextJson;
+
+using MovieCore.DTOs;
 using MovieCore.RequestFeatures;
 
 namespace MovieService.Contracts
@@ -36,5 +38,8 @@ namespace MovieService.Contracts
 
         Task<bool> UpdateDetailsAsync(int id, 
                                       MovieDetailsInputDto dto);
+
+        Task<bool> PatchAsync(int id,
+                              JsonPatchDocument<MoviePatchDto> patchDocument);
     }
 }

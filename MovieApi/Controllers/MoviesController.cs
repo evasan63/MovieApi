@@ -1,5 +1,6 @@
+using Microsoft.AspNetCore.JsonPatch;
+using Microsoft.AspNetCore.JsonPatch.SystemTextJson;
 using Microsoft.AspNetCore.Mvc;
-
 using MovieApi.Extensions;
 using MovieCore.DTOs;
 using MovieCore.Exceptions;
@@ -303,5 +304,38 @@ public class MoviesController : ControllerBase
         result.ContentTypes.Add("application/problem+json");
 
         return result;
+    }
+
+    //*****************************************************************************************
+    // Method InvalidMovieDetailsProblem creates a ProblemDetails response for an invalid movie details exception.
+    // PATCH: api/movies/5
+    //*****************************************************************************************
+    [HttpPatch("{id}")]
+    [Consumes("application/json-patch+json")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> PatchMovie(
+        int id,
+        [FromBody] JsonPatchDocument<MoviePatchDto> patchDocument)
+    {
+        if (patchDocument is null)
+        {
+            return BadRequest(new ProblemDetails
+            {
+                Title = "Invalid patch document",
+                Status = StatusCodes.Status400BadRequest,
+                Detail = "A JSON Patch document is required."
+            });
+        }
+
+        var updated = await _serviceManager.MovieService
+            .PatchAsync(id, patchDocument);
+
+        if (!updated)
+            return NotFound();
+
+        return NoContent();
     }
 }

@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 using MovieCore.DomainContracts;
 using MovieCore.DTOs;
@@ -13,10 +14,12 @@ namespace MovieService
     public class ReviewService : IReviewService
     {
         private readonly IUnitOfWork _unitOfWork;
+        private readonly ILogger<ReviewService> _logger;
 
-        public ReviewService(IUnitOfWork unitOfWork)
+        public ReviewService(IUnitOfWork unitOfWork, ILogger<ReviewService> logger)
         {
             _unitOfWork = unitOfWork;
+            _logger = logger;
         }
 
         //***************************************************************************
@@ -108,14 +111,18 @@ namespace MovieService
                 .CountAsync(r => r.MovieId == movieId);
 
             // Kontrollera affärsregeln
-            if (reviewCount >= maxReviews)
+            if (reviewCount > maxReviews)
             {
-                throw new BusinessRuleException(
-                    "REVIEW_LIMIT_REACHED",
-                    $"The movie '{movie.Title}' may have a maximum " +
-                    $"of {maxReviews} reviews. " +
-                    $"It currently has {reviewCount} reviews.");
+                _logger.LogWarning("EVASAN: Movie with ID {MovieId} has over 5 reviews", movieId);
+                //    throw new BusinessRuleException(
+                //        "REVIEW_LIMIT_REACHED",
+                //        $"The movie '{movie.Title}' may have a maximum " +
+                //        $"of {maxReviews} reviews. " +
+                //        $"It currently has {reviewCount} reviews.");
             }
+
+            _logger.LogInformation("EVASAN: Movie with ID {MovieId} now has {reviewCount} reviews", 
+                                   movieId, reviewCount);
 
             var review = new Review
             {

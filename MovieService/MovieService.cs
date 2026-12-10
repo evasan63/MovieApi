@@ -1,4 +1,7 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.JsonPatch;
+using Microsoft.AspNetCore.JsonPatch.SystemTextJson;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 using MovieCore.DomainContracts;
 using MovieCore.DTOs;
@@ -7,17 +10,20 @@ using MovieCore.Models;
 using MovieCore.RequestFeatures;
 using MovieCore.Rules;
 using MovieService.Contracts;
+using System.ComponentModel.DataAnnotations;
 
 namespace MovieService
 {
-    public class MovieService :IMovieService
+    public class MovieService : IMovieService
     {
+        private readonly ILogger<MovieService> _logger;
         private readonly IUnitOfWork _unitOfWork;
 
-        public MovieService(IUnitOfWork unitOfWork)
+        public MovieService(IUnitOfWork unitOfWork, ILogger<MovieService> logger)
         {
             _unitOfWork = unitOfWork;
-        }
+            _logger = logger;
+        }       
 
         //***************************************************************************
         // Method GetAllAsync with PagingParameters
@@ -174,6 +180,9 @@ namespace MovieService
 
             // Kontrollera att filmtiteln är unik
             await ValidateUniqueTitleAsync(dto.Title);
+
+            _logger.LogDebug("Creating movie with title {Title}",
+                             dto.Title);
 
             // Skapa filmen
             var movie = new Movie
@@ -507,6 +516,227 @@ namespace MovieService
                 throw new BusinessRuleException(
                     "DUPLICATE_MOVIE_TITLE",
                     $"A movie with the title '{title}' already exists.");
+            }
+        }
+
+        //***************************************************************************
+        // Method ValidatePatchOperations for validating allowed Patch operations
+        //***************************************************************************
+        public async Task<bool> PatchAsync(int id,
+                                           JsonPatchDocument<MoviePatchDto> patchDocument)
+        {
+            // 1. Hämta filmen inklusive relationer
+            var movie = await _unitOfWork.Movies.Query()
+                .AsTracking()
+                .Include(m => m.Details)
+                .Include(m => m.Actors)
+                .FirstOrDefaultAsync(m => m.Id == id);
+
+            if (movie is null)
+                return false;
+
+            // 2. Kontrollera tillåtna Patch-operationer
+            ValidatePatchOperations(patchDocument);
+
+            // 3. Mappa befintlig Movie till DTO
+            var movieToPatch = new MoviePatchDto
+            {
+                Title = movie.Title,
+                Year = movie.Year,
+                Duration = movie.Duration,
+                GenreId = movie.GenreId,
+
+                Details = movie.Details is null
+                    ? null
+                    : new MovieDetailsInputDto
+                    {
+                        Synopsis = movie.Details.Synopsis,
+                        Language = movie.Details.Language,
+                        Budget = movie.Details.Budget
+                    }
+            };
+
+            // 4. Applicera PatchDocument på DTO
+            var patchErrors = new List<string>();
+
+            patchDocument.ApplyTo(
+                movieToPatch,
+                error => patchErrors.Add(error.ErrorMessage));
+
+            if (patchErrors.Count > 0)
+            {
+                throw new BusinessValidationException(
+                    "INVALID_PATCH",
+                    string.Join("; ", patchErrors));
+            }
+
+            // 5. Validera DTO
+            ValidatePatchedDto(movieToPatch);
+
+            // 6. Kontrollera att genren finns
+            var genre = await _unitOfWork.Genres
+                .GetAsync(movieToPatch.GenreId);
+
+            if (genre is null)
+                throw new GenreNotFoundException(
+                    movieToPatch.GenreId);
+
+            // 7. Kontrollera unik filmtitel
+            await ValidateUniqueTitleAsync(
+                movieToPatch.Title, id);
+
+            // 8. Kontrollera antal recensioner
+            var reviewCount = await _unitOfWork.Reviews.Query()
+                .CountAsync(r => r.MovieId == id);
+
+            var maxReviews =
+                MovieRules.GetMaxReviews(movieToPatch.Year);
+
+            if (reviewCount > maxReviews)
+            {
+                throw new BusinessRuleException(
+                    "REVIEW_LIMIT_EXCEEDED",
+                    $"The movie may have a maximum of " +
+                    $"{maxReviews} reviews. " +
+                    $"It currently has {reviewCount} reviews.");
+            }
+
+            // 9. Kontrollera dokumentärens skådespelare
+            if (MovieRules.IsDocumentary(genre.Name)
+                && movie.Actors.Count >
+                    MovieRules.MaxDocumentaryActors)
+            {
+                throw new BusinessRuleException(
+                    "DOCUMENTARY_ACTOR_LIMIT",
+                    "A documentary may not have more than 10 actors.");
+            }
+
+            // 10. Kontrollera budgeten
+            if (movieToPatch.Details is not null)
+            {
+                ValidateBudget(
+                    movieToPatch.Details.Budget,
+                    genre.Name);
+            }
+
+            // 11. Mappa tillbaka till Movie
+            movie.Title = movieToPatch.Title.Trim();
+            movie.Year = movieToPatch.Year;
+            movie.Duration = movieToPatch.Duration;
+            movie.GenreId = movieToPatch.GenreId;
+
+            // 12. Uppdatera eller skapa MovieDetails
+            if (movieToPatch.Details is not null)
+            {
+                if (movie.Details is null)
+                {
+                    movie.Details = new MovieDetails
+                    {
+                        MovieId = movie.Id
+                    };
+
+                    _unitOfWork.MovieDetails.Add(movie.Details);
+                }
+
+                movie.Details.Synopsis =
+                    movieToPatch.Details.Synopsis;
+
+                movie.Details.Language =
+                    movieToPatch.Details.Language;
+
+                movie.Details.Budget =
+                    movieToPatch.Details.Budget;
+            }
+
+            // 13. Spara alla förändringar samtidigt
+            await _unitOfWork.CompleteAsync();
+
+            return true;
+        }
+
+        //***************************************************************************
+        // Method ValidatePatchOperations for validating allowed Patch operations
+        //***************************************************************************
+        private static void ValidatePatchedDto(MoviePatchDto dto)
+        {
+            ValidateObject(dto);
+
+            if (dto.Details is not null)
+            {
+                ValidateObject(dto.Details);
+            }
+        }
+
+        //***************************************************************************
+        // Method ValidatePatchOperations for validating allowed Patch operations
+        //***************************************************************************
+        private static void ValidateObject(object model)
+        {
+            var validationResults =
+                new List<ValidationResult>();
+
+            var context = new ValidationContext(model);
+
+            var isValid = Validator.TryValidateObject(
+                model,
+                context,
+                validationResults,
+                validateAllProperties: true);
+
+            if (!isValid)
+            {
+                var errors = validationResults
+                    .Select(r => r.ErrorMessage);
+
+                throw new BusinessValidationException(
+                    "VALIDATION_FAILED",
+                    string.Join("; ", errors));
+            }
+        }
+
+        //***************************************************************************
+        // Method ValidatePatchOperations for validating allowed Patch operations
+        //***************************************************************************
+        private static void ValidatePatchOperations(JsonPatchDocument<MoviePatchDto> patchDocument)
+        {
+            var allowedPaths = new HashSet<string>(
+                StringComparer.OrdinalIgnoreCase)
+    {
+        "/title",
+        "/year",
+        "/duration",
+        "/genreId",
+        "/details/synopsis",
+        "/details/language",
+        "/details/budget"
+    };
+
+            if (patchDocument.Operations.Count == 0 ||
+                patchDocument.Operations.Count > 20)
+            {
+                throw new BusinessValidationException(
+                    "INVALID_PATCH",
+                    "A patch must contain between 1 and 20 operations.");
+            }
+
+            foreach (var operation in patchDocument.Operations)
+            {
+                var isReplace =
+                    operation.op == "replace"
+                    && allowedPaths.Contains(operation.path);
+
+                var isAddDetails =
+                    operation.op == "add"
+                    && operation.path == "/details"
+                    && operation.value is not null;
+
+                if (!isReplace && !isAddDetails)
+                {
+                    throw new BusinessValidationException(
+                        "INVALID_PATCH_OPERATION",
+                        $"Operation '{operation.op}' is not allowed " +
+                        $"for path '{operation.path}'.");
+                }
             }
         }
     }

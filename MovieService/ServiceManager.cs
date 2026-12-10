@@ -1,4 +1,6 @@
-﻿using MovieCore.DomainContracts;
+﻿using Microsoft.Extensions.Logging;
+
+using MovieCore.DomainContracts;
 using MovieService.Contracts;
 
 namespace MovieService
@@ -9,11 +11,14 @@ namespace MovieService
         private readonly Lazy<IActorService> _actorService;
         private readonly Lazy<IReviewService> _reviewService;
         private readonly Lazy<IGenreService> _genreService;
-        public ServiceManager(IUnitOfWork unitOfWork)
+
+        public ServiceManager(IUnitOfWork unitOfWork, ILoggerFactory _loggerFactory)
         {
-            _movieService = new Lazy<IMovieService>(() => new MovieService(unitOfWork));
+            _movieService = new Lazy<IMovieService>(() => new MovieService(unitOfWork,
+                _loggerFactory.CreateLogger<MovieService>()));
             _actorService = new Lazy<IActorService>(() => new ActorService(unitOfWork));
-            _reviewService = new Lazy<IReviewService>(() => new ReviewService(unitOfWork));
+            _reviewService = new Lazy<IReviewService>(() => new ReviewService(unitOfWork,
+                _loggerFactory.CreateLogger<ReviewService>()));
             _genreService = new Lazy<IGenreService>(() => new GenreService(unitOfWork));
         }
         public IMovieService MovieService => _movieService.Value;
