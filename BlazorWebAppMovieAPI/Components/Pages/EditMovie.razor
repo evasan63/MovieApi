@@ -1,0 +1,273 @@
+﻿@page "/movies/{Id:int}/edit"
+
+@using MovieCore.DTOs
+@using BlazorWebAppMovieAPI.Services
+@using Microsoft.AspNetCore.Components.Forms
+
+@inject IMovieApiService MovieService
+@inject NavigationManager Navigation
+@inject ILogger<EditMovie> Logger
+
+<PageTitle>Edit Movie</PageTitle>
+
+<h3>Edit Movie</h3>
+
+@if (errorMessage is not null)
+{
+    <div class="alert alert-danger" role="alert">
+        @errorMessage
+    </div>
+}
+
+@if (isLoading)
+{
+    <p>Loading movie...</p>
+}
+else if (movie is null)
+{
+    <p>Movie information is unavailable.</p>
+
+    <button class="btn btn-primary"
+            @onclick="LoadMovieAsync">
+        Try again
+    </button>
+
+    <a href="/movies"
+       class="btn btn-outline-secondary">
+        Back to movies
+    </a>
+}
+else
+{
+    <p class="text-muted">Movie ID: @Id</p>
+
+    <EditForm Model="@movie"
+              OnValidSubmit="UpdateMovieAsync"
+              FormName="EditMovieForm">
+
+        <DataAnnotationsValidator />
+
+        <ValidationSummary />
+
+        <fieldset disabled="@isSaving">
+
+            @* Title *@
+
+            <div class="mb-3">
+                <label for="title" class="form-label">
+                    Title
+                </label>
+
+                <InputText id="title"
+                           class="form-control"
+                           @bind-Value="movie.Title" />
+
+                <ValidationMessage For="@(() => movie.Title)" />
+            </div>
+
+            @* Year *@
+
+            <div class="mb-3">
+                <label for="year" class="form-label">
+                    Year
+                </label>
+
+                <InputNumber id="year"
+                             class="form-control"
+                             @bind-Value="movie.Year" />
+
+                <ValidationMessage For="@(() => movie.Year)" />
+            </div>
+
+            @* Duration *@
+
+            <div class="mb-3">
+                <label for="duration" class="form-label">
+                    Duration (minutes)
+                </label>
+
+                <InputNumber id="duration"
+                             class="form-control"
+                             @bind-Value="movie.Duration" />
+
+                <ValidationMessage For="@(() => movie.Duration)" />
+            </div>
+
+            @* Genre *@
+
+            <div class="mb-3">
+                <label for="genre" class="form-label">
+                    Genre
+                </label>
+
+                <InputSelect id="genre"
+                             class="form-select"
+                             @bind-Value="movie.GenreId">
+
+                    <option value="0">
+                        Select genre...
+                    </option>
+
+                    @foreach (var genre in genres)
+                    {
+                        <option value="@genre.Id">
+                            @genre.Name
+                        </option>
+                    }
+
+                </InputSelect>
+
+                <ValidationMessage For="@(() => movie.GenreId)" />
+            </div>
+
+            @* Buttons *@
+
+            <button type="submit"
+                    class="btn btn-primary"
+                    disabled="@isSaving">
+
+                @(isSaving ? "Saving..." : "Save Changes")
+
+            </button>
+
+            <a href="@($"/movies/{Id}")"
+               class="btn btn-outline-secondary ms-2">
+                Cancel
+            </a>
+
+        </fieldset>
+
+    </EditForm>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private MovieUpdateDto? movie;
+    private List<GenreDto> genres = new();
+
+    private bool isLoading = true;
+    private bool isSaving;
+    private string? errorMessage;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadMovieAsync();
+    }
+
+    private async Task LoadMovieAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+        movie = null;
+
+        try
+        {
+            var existingMovie =
+                await MovieService.GetMovieAsync(Id);
+
+            if (existingMovie is null)
+            {
+                errorMessage = "Movie not found.";
+                return;
+            }
+
+            genres = await MovieService.GetGenresAsync();
+
+            if (genres.Count == 0)
+            {
+                errorMessage = "No genres available.";
+                return;
+            }
+
+            movie = new MovieUpdateDto
+            {
+                Title = existingMovie.Title,
+                Year = existingMovie.Year,
+                Duration = existingMovie.Duration,
+                GenreId = existingMovie.GenreId
+            };
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex,
+                "Failed to load movie {MovieId}", Id);
+
+            errorMessage =
+                "Unable to load movie. Please try again.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task UpdateMovieAsync()
+    {
+        if (isSaving || movie is null)
+            return;
+
+        errorMessage = null;
+
+        if (string.IsNullOrWhiteSpace(movie.Title))
+        {
+            errorMessage = "Please enter a movie title.";
+            return;
+        }
+
+        if (!genres.Any(g => g.Id == movie.GenreId))
+        {
+            errorMessage = "Please select a valid genre.";
+            return;
+        }
+
+        isSaving = true;
+
+        try
+        {
+            var updated = await MovieService
+                .UpdateMovieAsync(Id, movie);
+
+            if (!updated)
+            {
+                errorMessage = "Movie not found.";
+                return;
+            }
+
+            Logger.LogInformation(
+                "Movie {MovieId} updated successfully", Id);
+
+            Navigation.NavigateTo($"/movies/{Id}");
+        }
+        catch (HttpRequestException ex)
+        {
+            Logger.LogWarning(ex,
+                "API failed to update movie {MovieId}", Id);
+
+            errorMessage = ex.StatusCode switch
+            {
+                System.Net.HttpStatusCode.BadRequest =>
+                    "Invalid movie information.",
+
+                System.Net.HttpStatusCode.Conflict =>
+                    "The update conflicts with existing movie data.",
+
+                _ => "Unable to update movie. Please try again."
+            };
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex,
+                "Failed to update movie {MovieId}", Id);
+
+            errorMessage =
+                "Unable to update movie. Please try again.";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+}
+

@@ -1,5 +1,4 @@
 ﻿@page "/movies"
-@rendermode InteractiveServer
 
 @using MovieCore.DTOs
 @using MovieCore.RequestFeatures
@@ -10,7 +9,17 @@
 
 <PageTitle>Movies</PageTitle>
 
-<h3>Movies</h3>
+<div class="d-flex justify-content-between
+    align-items-center mb-3">
+
+    <h3>Movies</h3>
+
+    <a href="/movies/create"
+       class="btn btn-success">
+        + Create Movie
+    </a>
+
+</div>
 
 <div class="mb-3">
     <label for="pageSize" class="form-label">
@@ -76,6 +85,11 @@ else
                         <a href="@($"/movies/{movie.Id}")"
                            class="btn btn-outline-primary btn-sm">
                             Details
+                        </a>
+
+                        <a href="@($"/movies/{movie.Id}/edit")"
+                           class="btn btn-outline-secondary btn-sm ms-1">
+                            Edit
                         </a>
                     </td>
                 </tr>

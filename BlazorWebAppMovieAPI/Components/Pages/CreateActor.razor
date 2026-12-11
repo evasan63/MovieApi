@@ -1,0 +1,157 @@
+﻿@page "/actors/create"
+
+@using MovieCore.DTOs
+@using BlazorWebAppMovieAPI.Services
+@using Microsoft.AspNetCore.Components.Forms
+
+@inject IActorApiService ActorService
+@inject NavigationManager Navigation
+@inject ILogger<CreateActor> Logger
+
+<PageTitle>Create Actor</PageTitle>
+
+<h3>Create Actor</h3>
+
+@if (errorMessage is not null)
+{
+    <div class="alert alert-danger" role="alert">
+        @errorMessage
+    </div>
+}
+
+<EditForm Model="@actor"
+          OnValidSubmit="CreateActorAsync"
+          FormName="CreateActorForm">
+
+    <DataAnnotationsValidator />
+
+    <ValidationSummary />
+
+    <fieldset disabled="@isSaving">
+
+        <div class="mb-3">
+
+            <label for="name" class="form-label">
+                Name
+            </label>
+
+            <InputText id="name"
+                       class="form-control"
+                       @bind-Value="actor.Name" />
+
+            <ValidationMessage For="@(() => actor.Name)" />
+
+        </div>
+
+        <div class="mb-3">
+
+            <label for="birthYear" class="form-label">
+                Birth Year
+            </label>
+
+            <InputNumber id="birthYear"
+                         class="form-control"
+                         @bind-Value="actor.BirthYear" />
+
+            <ValidationMessage For="@(() => actor.BirthYear)" />
+
+        </div>
+
+        <button type="submit"
+                class="btn btn-success"
+                disabled="@isSaving">
+
+            @(isSaving ? "Saving..." : "Create Actor")
+
+        </button>
+
+        <a href="/actors"
+           class="btn btn-outline-secondary ms-2">
+            Cancel
+        </a>
+
+    </fieldset>
+
+</EditForm>
+
+@code {
+    private ActorCreateDto actor = new()
+    {
+        Name = string.Empty,
+        BirthYear = 1980
+    };
+
+    private bool isSaving;
+    private string? errorMessage;
+
+    private async Task CreateActorAsync()
+    {
+        if (isSaving)
+            return;
+
+        errorMessage = null;
+
+        if (string.IsNullOrWhiteSpace(actor.Name))
+        {
+            errorMessage = "Please enter an actor name.";
+            return;
+        }
+
+        isSaving = true;
+
+        try
+        {
+            actor.Name = actor.Name.Trim();
+
+            var createdActor = await ActorService
+                .CreateActorAsync(actor);
+
+            if (createdActor is null)
+            {
+                errorMessage =
+                    "The API did not return the created actor.";
+
+                return;
+            }
+
+            Logger.LogInformation(
+                "Actor created successfully. ActorId: {ActorId}",
+                createdActor.Id);
+
+            Navigation.NavigateTo(
+                $"/actors/{createdActor.Id}");
+        }
+        catch (HttpRequestException ex)
+        {
+            Logger.LogWarning(ex,
+                "API failed to create actor");
+
+            errorMessage = ex.StatusCode switch
+            {
+                System.Net.HttpStatusCode.BadRequest
+                    => ex.Message,
+
+                System.Net.HttpStatusCode.Conflict
+                    => ex.Message,
+
+                System.Net.HttpStatusCode.UnprocessableEntity
+                    => ex.Message,
+
+                _ => "Unable to create actor. Please try again."
+            };
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex,
+                "Failed to create actor");
+
+            errorMessage =
+                "Unable to create actor. Please try again.";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+}
+

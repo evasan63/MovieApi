@@ -1,0 +1,253 @@
+﻿@page "/movies/create"
+
+@using MovieCore.DTOs
+@using BlazorWebAppMovieAPI.Services
+@using Microsoft.AspNetCore.Components.Forms
+
+@inject IMovieApiService MovieService
+@inject NavigationManager Navigation
+@inject ILogger<CreateMovie> Logger
+
+<PageTitle>Create Movie</PageTitle>
+
+<h3>Create Movie</h3>
+
+@if (errorMessage is not null)
+{
+    <div class="alert alert-danger" role="alert">
+        @errorMessage
+    </div>
+}
+
+@if (isLoading)
+{
+    <p>Loading genres...</p>
+}
+else if (genres.Count == 0)
+{
+    <div class="alert alert-warning">
+        No genres available.
+    </div>
+
+    <button class="btn btn-primary"
+            @onclick="LoadGenresAsync">
+        Try again
+    </button>
+
+    <a href="/movies"
+       class="btn btn-outline-secondary">
+        Cancel
+    </a>
+}
+else
+{
+    <EditForm Model="@movie"
+              OnValidSubmit="CreateMovieAsync"
+              FormName="CreateMovieForm">
+
+        <DataAnnotationsValidator />
+
+        <ValidationSummary />
+
+        <fieldset disabled="@isSaving">
+
+            @* Title *@
+
+            <div class="mb-3">
+                <label for="title" class="form-label">
+                    Title
+                </label>
+
+                <InputText id="title"
+                           class="form-control"
+                           @bind-Value="movie.Title" />
+
+                <ValidationMessage For="@(() => movie.Title)" />
+            </div>
+
+            @* Year *@
+
+            <div class="mb-3">
+                <label for="year" class="form-label">
+                    Year
+                </label>
+
+                <InputNumber id="year"
+                             class="form-control"
+                             @bind-Value="movie.Year" />
+
+                <ValidationMessage For="@(() => movie.Year)" />
+            </div>
+
+            @* Duration *@
+
+            <div class="mb-3">
+                <label for="duration" class="form-label">
+                    Duration (minutes)
+                </label>
+
+                <InputNumber id="duration"
+                             class="form-control"
+                             @bind-Value="movie.Duration" />
+
+                <ValidationMessage For="@(() => movie.Duration)" />
+            </div>
+
+            @* Genre *@
+
+            <div class="mb-3">
+                <label for="genre" class="form-label">
+                    Genre
+                </label>
+
+                <InputSelect id="genre"
+                             class="form-select"
+                             @bind-Value="movie.GenreId">
+
+                    <option value="0">
+                        Select genre...
+                    </option>
+
+                    @foreach (var genre in genres)
+                    {
+                        <option value="@genre.Id">
+                            @genre.Name
+                        </option>
+                    }
+
+                </InputSelect>
+
+                <ValidationMessage For="@(() => movie.GenreId)" />
+            </div>
+
+            @* Buttons *@
+
+            <button type="submit"
+                    class="btn btn-success"
+                    disabled="@isSaving">
+
+                @(isSaving ? "Saving..." : "Create Movie")
+
+            </button>
+
+            <a href="/movies"
+               class="btn btn-outline-secondary ms-2">
+                Cancel
+            </a>
+
+        </fieldset>
+
+    </EditForm>
+}
+
+@code {
+    private MovieCreateDto movie = new()
+    {
+        Title = string.Empty,
+        Year = DateTime.Now.Year,
+        Duration = 90,
+        GenreId = 0
+    };
+
+    private List<GenreDto> genres = new();
+
+    private bool isLoading = true;
+    private bool isSaving;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadGenresAsync();
+    }
+
+    private async Task LoadGenresAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+
+        try
+        {
+            genres = await MovieService.GetGenresAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex,
+                "Failed to load genres");
+
+            errorMessage =
+                "Unable to load genres. Please try again.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task CreateMovieAsync()
+    {
+        if (isSaving)
+            return;
+
+        errorMessage = null;
+
+        if (string.IsNullOrWhiteSpace(movie.Title))
+        {
+            errorMessage = "Please enter a movie title.";
+            return;
+        }
+
+        if (!genres.Any(g => g.Id == movie.GenreId))
+        {
+            errorMessage = "Please select a valid genre.";
+            return;
+        }
+
+        isSaving = true;
+
+        try
+        {
+            var createdMovie =
+                await MovieService.CreateMovieAsync(movie);
+
+            if (createdMovie is null)
+            {
+                errorMessage =
+                    "The API did not return the created movie.";
+
+                return;
+            }
+
+            Logger.LogInformation(
+                "Movie created successfully. MovieId: {MovieId}",
+                createdMovie.Id);
+
+            Navigation.NavigateTo(
+                $"/movies/{createdMovie.Id}");
+        }
+        catch (HttpRequestException ex)
+        {
+            Logger.LogWarning(ex,
+                "API rejected or failed to create movie");
+
+            errorMessage = ex.StatusCode is
+                System.Net.HttpStatusCode.BadRequest or
+                System.Net.HttpStatusCode.Conflict or
+                System.Net.HttpStatusCode.UnprocessableEntity
+                    ? ex.Message
+                    : "Unable to create movie. Please try again.";
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex,
+                "Failed to create movie");
+
+            errorMessage =
+                "Unable to create movie. Please try again.";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+}
+

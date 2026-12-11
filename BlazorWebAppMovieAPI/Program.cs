@@ -16,6 +16,7 @@ builder.Services.AddHttpClient("MovieApi", client =>
 
 // Register services
 builder.Services.AddScoped<IMovieApiService, MovieApiService>();
+builder.Services.AddScoped<IActorApiService, ActorApiService>();
 
 var app = builder.Build();
 

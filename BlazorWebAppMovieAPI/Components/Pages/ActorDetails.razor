@@ -1,0 +1,104 @@
+﻿@page "/actors/{Id:int}"
+
+@using MovieCore.DTOs
+@using BlazorWebAppMovieAPI.Services
+
+@inject IActorApiService ActorService
+@inject ILogger<ActorDetails> Logger
+
+<PageTitle>Actor Details</PageTitle>
+
+<a href="/actors"
+   class="btn btn-outline-secondary mb-3">
+    Back to actors
+</a>
+
+@if (isLoading)
+{
+    <p>Loading actor...</p>
+}
+else if (errorMessage is not null)
+{
+    <div class="alert alert-danger">
+        @errorMessage
+    </div>
+
+    <button class="btn btn-primary"
+            @onclick="LoadActorAsync">
+        Try again
+    </button>
+}
+else if (actor is null)
+{
+    <div class="alert alert-warning">
+        Actor not found.
+    </div>
+}
+else
+{
+    <h2>@actor.Name</h2>
+
+    <div class="card mt-3">
+
+        <div class="card-header">
+            Actor Information
+        </div>
+
+        <div class="card-body">
+
+            <dl class="row">
+
+                <dt class="col-sm-3">Id</dt>
+                <dd class="col-sm-9">@actor.Id</dd>
+
+                <dt class="col-sm-3">Name</dt>
+                <dd class="col-sm-9">@actor.Name</dd>
+
+                <dt class="col-sm-3">Birth Year</dt>
+                <dd class="col-sm-9">@actor.BirthYear</dd>
+
+            </dl>
+
+        </div>
+
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private ActorDto? actor;
+
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadActorAsync();
+    }
+
+    private async Task LoadActorAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+        actor = null;
+
+        try
+        {
+            actor = await ActorService.GetActorAsync(Id);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex,
+                "Failed to load actor {ActorId}", Id);
+
+            errorMessage =
+                "Unable to load actor. Please try again.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}

@@ -1,0 +1,473 @@
+﻿@page "/movies/{Id:int}/patch"
+
+@using MovieCore.DTOs
+@using BlazorWebAppMovieAPI.Services
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.JsonPatch.SystemTextJson
+@using System.ComponentModel.DataAnnotations
+
+@inject IMovieApiService MovieService
+@inject NavigationManager Navigation
+@inject ILogger<PatchMovie> Logger
+
+<PageTitle>Patch Movie</PageTitle>
+
+<h3>Patch Movie</h3>
+
+@if (errorMessage is not null)
+{
+    <div class="alert alert-danger" role="alert">
+        @errorMessage
+    </div>
+}
+
+@if (isLoading)
+{
+    <p>Loading movie...</p>
+}
+else if (movie is null)
+{
+    <p>Movie information is unavailable.</p>
+
+    <button class="btn btn-primary"
+            @onclick="LoadMovieAsync">
+        Try again
+    </button>
+
+    <a href="/movies"
+       class="btn btn-outline-secondary">
+        Back to movies
+    </a>
+}
+else
+{
+    <EditForm Model="@movie"
+              OnValidSubmit="SaveChangesAsync"
+              FormName="PatchMovieForm">
+
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <fieldset disabled="@isSaving">
+
+            <h4>Movie</h4>
+
+            <div class="mb-3">
+                <label class="form-label">Title</label>
+
+                <InputText class="form-control"
+                           @bind-Value="movie.Title" />
+
+                <ValidationMessage For="@(() => movie.Title)" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Year</label>
+
+                <InputNumber class="form-control"
+                             @bind-Value="movie.Year" />
+
+                <ValidationMessage For="@(() => movie.Year)" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">
+                    Duration (minutes)
+                </label>
+
+                <InputNumber class="form-control"
+                             @bind-Value="movie.Duration" />
+
+                <ValidationMessage For="@(() => movie.Duration)" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Genre</label>
+
+                <InputSelect class="form-select"
+                             @bind-Value="movie.GenreId">
+
+                    <option value="0">
+                        Select genre...
+                    </option>
+
+                    @foreach (var genre in genres)
+                    {
+                        <option value="@genre.Id">
+                            @genre.Name
+                        </option>
+                    }
+
+                </InputSelect>
+
+                <ValidationMessage For="@(() => movie.GenreId)" />
+            </div>
+
+            <hr />
+
+            <h4>Movie Details</h4>
+
+            @if (movie.Details is null)
+            {
+                <p>No movie details available.</p>
+
+                <button type="button"
+                        class="btn btn-outline-primary"
+                        @onclick="AddDetails">
+                    Add Movie Details
+                </button>
+            }
+            else
+            {
+                <div class="mb-3">
+                    <label class="form-label">
+                        Synopsis
+                    </label>
+
+                    <InputTextArea class="form-control"
+                                   rows="5"
+                                   @bind-Value="movie.Details.Synopsis" />
+
+                    <ValidationMessage For="@(() => movie.Details.Synopsis)" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">
+                        Language
+                    </label>
+
+                    <InputText class="form-control"
+                               @bind-Value="movie.Details.Language" />
+
+                    <ValidationMessage For="@(() => movie.Details.Language)" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">
+                        Budget
+                    </label>
+
+                    <InputNumber class="form-control"
+                                 @bind-Value="movie.Details.Budget" />
+
+                    <ValidationMessage For="@(() => movie.Details.Budget)" />
+                </div>
+            }
+
+            <hr />
+
+            @if (infoMessage is not null)
+            {
+                <div class="alert alert-info">
+                    @infoMessage
+                </div>
+            }
+
+            <button type="submit"
+                    class="btn btn-primary"
+                    disabled="@isSaving">
+
+                @(isSaving ? "Saving..." : "Save Changes")
+
+            </button>
+
+            <a href="@($"/movies/{Id}")"
+               class="btn btn-outline-secondary ms-2">
+                Cancel
+            </a>
+
+        </fieldset>
+
+    </EditForm>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private MoviePatchDto? originalMovie;
+    private MoviePatchDto? movie;
+
+    private List<GenreDto> genres = new();
+
+    private bool isLoading = true;
+    private bool isSaving;
+
+    private string? errorMessage;
+    private string? infoMessage;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadMovieAsync();
+    }
+
+    private async Task LoadMovieAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+        infoMessage = null;
+        movie = null;
+        originalMovie = null;
+
+        try
+        {
+            var existingMovie =
+                await MovieService.GetMovieAsync(Id);
+
+            if (existingMovie is null)
+            {
+                errorMessage = "Movie not found.";
+                return;
+            }
+
+            genres = await MovieService.GetGenresAsync();
+
+            originalMovie = new MoviePatchDto
+            {
+                Title = existingMovie.Title,
+                Year = existingMovie.Year,
+                Duration = existingMovie.Duration,
+                GenreId = existingMovie.GenreId,
+
+                Details = existingMovie.Details is null
+                    ? null
+                    : new MovieDetailsInputDto
+                    {
+                        Synopsis =
+                            existingMovie.Details.Synopsis,
+
+                        Language =
+                            existingMovie.Details.Language,
+
+                        Budget =
+                            existingMovie.Details.Budget
+                    }
+            };
+
+            movie = CloneMovie(originalMovie);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex,
+                "Failed to load movie {MovieId}", Id);
+
+            errorMessage =
+                "Unable to load movie. Please try again.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private static MoviePatchDto CloneMovie(
+        MoviePatchDto source)
+    {
+        return new MoviePatchDto
+        {
+            Title = source.Title,
+            Year = source.Year,
+            Duration = source.Duration,
+            GenreId = source.GenreId,
+
+            Details = source.Details is null
+                ? null
+                : new MovieDetailsInputDto
+                {
+                    Synopsis = source.Details.Synopsis,
+                    Language = source.Details.Language,
+                    Budget = source.Details.Budget
+                }
+        };
+    }
+
+    private void AddDetails()
+    {
+        if (movie is null || isSaving)
+            return;
+
+        movie.Details = new MovieDetailsInputDto
+        {
+            Synopsis = string.Empty,
+            Language = string.Empty,
+            Budget = 0
+        };
+
+        infoMessage = null;
+    }
+
+    private JsonPatchDocument<MoviePatchDto>
+        BuildPatchDocument()
+    {
+        var patch = new JsonPatchDocument<MoviePatchDto>();
+
+        if (movie is null || originalMovie is null)
+            return patch;
+
+        // Movie properties
+
+        if (movie.Title != originalMovie.Title)
+            patch.Replace(m => m.Title, movie.Title);
+
+        if (movie.Year != originalMovie.Year)
+            patch.Replace(m => m.Year, movie.Year);
+
+        if (movie.Duration != originalMovie.Duration)
+            patch.Replace(m => m.Duration, movie.Duration);
+
+        if (movie.GenreId != originalMovie.GenreId)
+            patch.Replace(m => m.GenreId, movie.GenreId);
+
+        // Add new MovieDetails
+
+        if (originalMovie.Details is null
+            && movie.Details is not null)
+        {
+            patch.Add(m => m.Details, movie.Details);
+        }
+
+        // Update existing MovieDetails
+
+        else if (originalMovie.Details is not null
+                 && movie.Details is not null)
+        {
+            if (movie.Details.Synopsis
+                != originalMovie.Details.Synopsis)
+            {
+                patch.Replace(
+                    m => m.Details!.Synopsis,
+                    movie.Details.Synopsis);
+            }
+
+            if (movie.Details.Language
+                != originalMovie.Details.Language)
+            {
+                patch.Replace(
+                    m => m.Details!.Language,
+                    movie.Details.Language);
+            }
+
+            if (movie.Details.Budget
+                != originalMovie.Details.Budget)
+            {
+                patch.Replace(
+                    m => m.Details!.Budget,
+                    movie.Details.Budget);
+            }
+        }
+
+        // Ensure camelCase paths match the API contract.
+
+        foreach (var operation in patch.Operations)
+        {
+            operation.path = string.Join("/",
+                operation.path.Split('/').Select(segment =>
+                    System.Text.Json.JsonNamingPolicy
+                        .CamelCase.ConvertName(segment)));
+        }
+
+        return patch;
+    }
+
+    private async Task SaveChangesAsync()
+    {
+        if (isSaving || movie is null)
+            return;
+
+        errorMessage = null;
+        infoMessage = null;
+
+        if (!genres.Any(g => g.Id == movie.GenreId))
+        {
+            errorMessage = "Please select a valid genre.";
+            return;
+        }
+
+        // Validate nested MovieDetails explicitly.
+
+        if (movie.Details is not null)
+        {
+            var validationResults =
+                new List<ValidationResult>();
+
+            var valid = Validator.TryValidateObject(
+                movie.Details,
+                new ValidationContext(movie.Details),
+                validationResults,
+                validateAllProperties: true);
+
+            if (!valid)
+            {
+                errorMessage = string.Join("; ",
+                    validationResults.Select(
+                        r => r.ErrorMessage));
+
+                return;
+            }
+        }
+
+        var patchDocument = BuildPatchDocument();
+
+        if (patchDocument.Operations.Count == 0)
+        {
+            infoMessage = "No changes detected.";
+            return;
+        }
+
+        isSaving = true;
+
+        try
+        {
+            Logger.LogInformation(
+                "Patching movie {MovieId} with " +
+                "{OperationCount} operations",
+                Id,
+                patchDocument.Operations.Count);
+
+            var updated = await MovieService
+                .PatchMovieAsync(Id, patchDocument);
+
+            if (!updated)
+            {
+                errorMessage = "Movie not found.";
+                return;
+            }
+
+            Logger.LogInformation(
+                "Movie {MovieId} patched successfully", Id);
+
+            Navigation.NavigateTo($"/movies/{Id}");
+        }
+        catch (HttpRequestException ex)
+        {
+            Logger.LogWarning(ex,
+                "API failed to patch movie {MovieId}", Id);
+
+            errorMessage = ex.StatusCode switch
+            {
+                System.Net.HttpStatusCode.BadRequest
+                    => ex.Message,
+
+                System.Net.HttpStatusCode.Conflict
+                    => ex.Message,
+
+                System.Net.HttpStatusCode.UnprocessableEntity
+                    => ex.Message,
+
+                _ => "Unable to update movie. Please try again."
+            };
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex,
+                "Failed to patch movie {MovieId}", Id);
+
+            errorMessage =
+                "Unable to update movie. Please try again.";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+}

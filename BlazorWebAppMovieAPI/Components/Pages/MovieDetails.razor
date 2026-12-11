@@ -2,9 +2,12 @@
 
 @using MovieCore.DTOs
 @using BlazorWebAppMovieAPI.Services
+@using Microsoft.AspNetCore.Components.Forms
 
 @inject IMovieApiService MovieService
+@inject IActorApiService ActorService
 @inject ILogger<MovieDetails> Logger
+@inject NavigationManager Navigation
 
 <PageTitle>Movie Details</PageTitle>
 
@@ -35,7 +38,74 @@ else if (movie is null)
 }
 else
 {
-    <h2>@movie.Title</h2>
+    <div class="d-flex justify-content-between
+        align-items-center mb-3">
+
+        <h2>@movie.Title</h2>
+
+        <div class="d-flex gap-2">
+
+            <a href="@($"/movies/{Id}/edit")"
+               class="btn btn-primary">
+                Edit Movie
+            </a>
+
+            <a href="@($"/movies/{Id}/patch")"
+               class="btn btn-outline-primary">
+                Patch Movie
+            </a>
+
+            <button type="button"
+                    class="btn btn-outline-danger"
+                    @onclick="ShowDeleteConfirmation"
+                    disabled="@isDeleting">
+                Delete Movie
+            </button>
+
+        </div>
+        @if (showDeleteConfirmation)
+        {
+            <div class="alert alert-warning mt-3"
+                 role="alert">
+
+                <h5>Delete Movie</h5>
+
+                <p>
+                    Are you sure you want to delete
+                    <strong>@movie.Title</strong>?
+                </p>
+
+                <p>This action cannot be undone.</p>
+
+                @if (deleteErrorMessage is not null)
+                {
+                    <div class="alert alert-danger">
+                        @deleteErrorMessage
+                    </div>
+                }
+
+                <button type="button"
+                        class="btn btn-danger"
+                        @onclick="DeleteMovieAsync"
+                        disabled="@isDeleting">
+
+                    @(isDeleting ? "Deleting..." : "Delete Movie")
+
+                </button>
+
+                <button type="button"
+                        class="btn btn-secondary ms-2"
+                        @onclick="CancelDelete"
+                        disabled="@isDeleting">
+
+                    Cancel
+
+                </button>
+
+            </div>
+        }
+
+    </div>
 
     <p class="text-muted">
         @movie.Year |
@@ -43,53 +113,174 @@ else
         @movie.Duration min
     </p>
 
+    @if (relationErrorMessage is not null)
+    {
+        <div class="alert alert-danger" role="alert">
+            @relationErrorMessage
+        </div>
+    }
+
+    @if (relationSuccessMessage is not null)
+    {
+        <div class="alert alert-success" role="status">
+            @relationSuccessMessage
+        </div>
+    }
+
     @* Movie Details *@
 
-    <div class="card mb-4">
+    <div class="card mt-3">
+
         <div class="card-header">
-            <h5>Movie Details</h5>
+            Movie Details
         </div>
 
         <div class="card-body">
-            @if (movie.Details is not null)
+
+            @if (!showDetailsForm)
             {
-                <p>@movie.Details.Synopsis</p>
+                @if (movie.Details is null)
+                {
+                    <p>No movie details available.</p>
 
-                <dl class="row">
-                    <dt class="col-sm-3">Language</dt>
-                    <dd class="col-sm-9">
-                        @movie.Details.Language
-                    </dd>
+                    <button type="button"
+                            class="btn btn-success"
+                            disabled="@isSavingRelatedData"
+                            @onclick="ShowDetailsForm">
 
-                    <dt class="col-sm-3">Budget</dt>
-                    <dd class="col-sm-9">
-                        @movie.Details.Budget.ToString("N0")
-                    </dd>
-                </dl>
+                        + Add Details
+
+                    </button>
+                }
+                else
+                {
+                    <dl class="row">
+
+                        <dt class="col-sm-3">Synopsis</dt>
+                        <dd class="col-sm-9">
+                            @movie.Details.Synopsis
+                        </dd>
+
+                        <dt class="col-sm-3">Language</dt>
+                        <dd class="col-sm-9">
+                            @movie.Details.Language
+                        </dd>
+
+                        <dt class="col-sm-3">Budget</dt>
+                        <dd class="col-sm-9">
+                            @movie.Details.Budget.ToString("N0")
+                        </dd>
+
+                    </dl>
+
+                    <button type="button"
+                            class="btn btn-outline-primary"
+                            disabled="@isSavingRelatedData"
+                            @onclick="ShowDetailsForm">
+
+                        Edit Details
+
+                    </button>
+                }
             }
             else
             {
-                <p>No movie details available.</p>
+                <h5>
+                    @(movie.Details is null
+                        ? "Add Movie Details"
+                        : "Edit Movie Details")
+                </h5>
+
+                <EditForm Model="@detailsInput"
+                          OnValidSubmit="SaveDetailsAsync"
+                          FormName="MovieDetailsForm">
+
+                    <DataAnnotationsValidator />
+                    <ValidationSummary />
+
+                    <fieldset disabled="@isSavingRelatedData">
+
+                        <div class="mb-3">
+
+                            <label class="form-label">
+                                Synopsis
+                            </label>
+
+                            <InputTextArea class="form-control"
+                                           rows="5"
+                                           @bind-Value="detailsInput.Synopsis" />
+
+                        </div>
+
+                        <div class="mb-3">
+
+                            <label class="form-label">
+                                Language
+                            </label>
+
+                            <InputText class="form-control"
+                                       @bind-Value="detailsInput.Language" />
+
+                        </div>
+
+                        <div class="mb-3">
+
+                            <label class="form-label">
+                                Budget
+                            </label>
+
+                            <InputNumber class="form-control"
+                                         @bind-Value="detailsInput.Budget" />
+
+                        </div>
+
+                        <button type="submit"
+                                class="btn btn-success">
+
+                            Save Details
+
+                        </button>
+
+                        <button type="button"
+                                class="btn btn-secondary ms-2"
+                                @onclick="CancelDetails">
+
+                            Cancel
+
+                        </button>
+
+                    </fieldset>
+
+                </EditForm>
             }
+
         </div>
+
     </div>
 
     @* Actors *@
 
-    <div class="card mb-4">
+    <div class="card mt-3">
+
         <div class="card-header">
-            <h5>Actors</h5>
+            Actors
         </div>
 
         <div class="card-body">
-            @if (movie.Actors is not null &&
-                 movie.Actors.Any())
+
+            @if (movie.Actors is null || !movie.Actors.Any())
+            {
+                <p>No actors connected to this movie.</p>
+            }
+            else
             {
                 <table class="table table-striped">
+
                     <thead>
                         <tr>
                             <th>Name</th>
                             <th>Birth Year</th>
+                            <th>Actions</th>
                         </tr>
                     </thead>
 
@@ -97,61 +288,185 @@ else
                         @foreach (var actor in movie.Actors)
                         {
                             <tr @key="actor.Id">
-                                <td>@actor.Name</td>
+
+                                <td>
+                                    <a href="@($"/actors/{actor.Id}")">
+                                        @actor.Name
+                                    </a>
+                                </td>
+
                                 <td>@actor.BirthYear</td>
+
+                                <td>
+                                    <button type="button"
+                                            class="btn btn-outline-danger btn-sm"
+                                            disabled="@isSavingRelatedData"
+                                            @onclick="() => RemoveActorAsync(actor.Id)">
+                                        Remove
+                                    </button>
+                                </td>
+
                             </tr>
                         }
                     </tbody>
+
                 </table>
             }
-            else
-            {
-                <p>No actors registered.</p>
-            }
+
+            <hr />
+
+            <h5>Add Actor</h5>
+
+            <div class="input-group">
+
+                <select class="form-select"
+                        @bind="selectedActorId"
+                        disabled="@isSavingRelatedData">
+
+                    <option value="0">
+                        Select actor...
+                    </option>
+
+                    @foreach (var actor in AvailableActors)
+                    {
+                        <option value="@actor.Id">
+                            @actor.Name
+                        </option>
+                    }
+
+                </select>
+
+                <button type="button"
+                        class="btn btn-success"
+                        disabled="@(selectedActorId == 0 || isSavingRelatedData)"
+                        @onclick="AddActorAsync">
+
+                    Add Actor
+
+                </button>
+
+            </div>
+
         </div>
+
     </div>
 
     @* Reviews *@
 
-    <div class="card mb-4">
+    <div class="card mt-3">
+
         <div class="card-header">
-            <h5>Reviews</h5>
+            Reviews
         </div>
 
         <div class="card-body">
-            @if (movie.Reviews is not null &&
-                 movie.Reviews.Any())
-            {
-                @foreach (var review in movie.Reviews)
-                {
-                    <div class="border-bottom pb-3 mb-3"
-                         @key="review.Id">
 
-                        <div class="d-flex
-                            justify-content-between">
-
-                            <strong>
-                                @review.ReviewerName
-                            </strong>
-
-                            <span class="text-warning">
-                                Rating: @review.Rating
-                            </span>
-                        </div>
-
-                        <p class="mt-2">
-                            @review.Comment
-                        </p>
-                    </div>
-                }
-            }
-            else
+            @if (movie.Reviews is null || !movie.Reviews.Any())
             {
                 <p>No reviews available.</p>
             }
+            else
+            {
+                @foreach (var review in movie.Reviews)
+                {
+                    <div class="border-bottom mb-3 pb-3"
+                         @key="review.Id">
+
+                        <strong>@review.ReviewerName</strong>
+
+                        <p class="text-warning mb-1">
+                            Rating: @review.Rating
+                        </p>
+
+                        <p>@review.Comment</p>
+
+                    </div>
+                }
+            }
+
+            @if (!showReviewForm)
+            {
+                <button type="button"
+                        class="btn btn-outline-primary"
+                        disabled="@isSavingRelatedData"
+                        @onclick="ShowReviewForm">
+
+                    + Add Review
+
+                </button>
+            }
+            else
+            {
+                <hr />
+
+                <h5>Add Review</h5>
+
+                <EditForm Model="@newReview"
+                          OnValidSubmit="AddReviewAsync"
+                          FormName="AddReviewForm">
+
+                    <DataAnnotationsValidator />
+                    <ValidationSummary />
+
+                    <fieldset disabled="@isSavingRelatedData">
+
+                        <div class="mb-3">
+
+                            <label class="form-label">
+                                Reviewer Name
+                            </label>
+
+                            <InputText class="form-control"
+                                       @bind-Value="newReview.ReviewerName" />
+
+                        </div>
+
+                        <div class="mb-3">
+
+                            <label class="form-label">
+                                Rating
+                            </label>
+
+                            <InputNumber class="form-control"
+                                         @bind-Value="newReview.Rating" />
+
+                        </div>
+
+                        <div class="mb-3">
+
+                            <label class="form-label">
+                                Comment
+                            </label>
+
+                            <InputTextArea class="form-control"
+                                           rows="4"
+                                           @bind-Value="newReview.Comment" />
+
+                        </div>
+
+                        <button type="submit"
+                                class="btn btn-success">
+                            Save Review
+                        </button>
+
+                        <button type="button"
+                                class="btn btn-secondary ms-2"
+                                @onclick="CancelReview">
+
+                            Cancel
+
+                        </button>
+
+                    </fieldset>
+
+                </EditForm>
+            }
+
         </div>
+
     </div>
 }
+
 
 @code {
     [Parameter]
@@ -160,10 +475,57 @@ else
     private MovieDetailDto? movie;
     private bool isLoading;
     private string? errorMessage;
+    private bool showDeleteConfirmation;
+    private bool isDeleting;
+    private string? deleteErrorMessage;
 
+    // Actors
+    private List<ActorDto> allActors = new();
+    private int selectedActorId;
+
+    // Reviews
+    private bool showReviewForm;
+
+    private ReviewCreateDto newReview = new()
+    {
+        ReviewerName = string.Empty,
+        Comment = string.Empty,
+        Rating = 5
+    };
+
+    // MovieDetails
+    private bool showDetailsForm;
+
+    private MovieDetailsInputDto detailsInput = new();
+
+    // Common state
+    private bool isSavingRelatedData;
+    private string? relationErrorMessage;
+    private string? relationSuccessMessage;
+
+    private IEnumerable<ActorDto> AvailableActors =>
+    allActors.Where(actor =>
+        movie?.Actors?.Any(a => a.Id == actor.Id) != true);
+
+    // Lifecycle methods
     protected override async Task OnParametersSetAsync()
     {
+        showDeleteConfirmation = false;
+        deleteErrorMessage = null;
+
+        selectedActorId = 0;
+        showReviewForm = false;
+        showDetailsForm = false;
+
+        relationErrorMessage = null;
+        relationSuccessMessage = null;
+
         await LoadMovieAsync();
+
+        if (movie is not null)
+        {
+            await LoadActorsAsync();
+        }
     }
 
     private async Task LoadMovieAsync()
@@ -188,6 +550,242 @@ else
         {
             isLoading = false;
         }
+    }
+
+    private void ShowDeleteConfirmation()
+    {
+        deleteErrorMessage = null;
+        showDeleteConfirmation = true;
+    }
+
+    private void CancelDelete()
+    {
+        if (isDeleting)
+            return;
+
+        showDeleteConfirmation = false;
+        deleteErrorMessage = null;
+    }
+
+    private async Task DeleteMovieAsync()
+    {
+        if (isDeleting || movie is null)
+            return;
+
+        isDeleting = true;
+        deleteErrorMessage = null;
+
+        try
+        {
+            var deleted = await MovieService
+                .DeleteMovieAsync(Id);
+
+            if (!deleted)
+            {
+                deleteErrorMessage =
+                    "Movie not found. It may already have been deleted.";
+
+                return;
+            }
+
+            Logger.LogInformation(
+                "Movie {MovieId} deleted successfully", Id);
+
+            Navigation.NavigateTo("/movies");
+        }
+        catch (HttpRequestException ex)
+        {
+            Logger.LogWarning(ex,
+                "API failed to delete movie {MovieId}", Id);
+
+            deleteErrorMessage = ex.StatusCode switch
+            {
+                System.Net.HttpStatusCode.Conflict =>
+                    "The movie cannot be deleted because " +
+                    "of a conflict with existing data.",
+
+                _ => "Unable to delete movie. Please try again."
+            };
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex,
+                "Failed to delete movie {MovieId}", Id);
+
+            deleteErrorMessage =
+                "Unable to delete movie. Please try again.";
+        }
+        finally
+        {
+            isDeleting = false;
+        }
+    }
+
+    private async Task LoadActorsAsync()
+    {
+        try
+        {
+            allActors = await ActorService.GetActorsAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to load actors");
+
+            relationErrorMessage =
+                "Unable to load available actors.";
+        }
+    }
+
+    private async Task AddActorAsync()
+    {
+        if (selectedActorId == 0 || isSavingRelatedData)
+            return;
+
+        var actorId = selectedActorId;
+
+        var saved = await SaveRelatedDataAsync(
+            () => MovieService.AddActorToMovieAsync(Id, actorId),
+            "Actor successfully added.");
+
+        if (saved)
+            selectedActorId = 0;
+    }
+
+    private async Task RemoveActorAsync(int actorId)
+    {
+        await SaveRelatedDataAsync(
+            () => MovieService.RemoveActorFromMovieAsync(Id, actorId),
+            "Actor successfully removed.");
+    }
+
+    private async Task<bool> SaveRelatedDataAsync(
+    Func<Task> action,
+    string successMessage)
+    {
+        if (isSavingRelatedData)
+            return false;
+
+        isSavingRelatedData = true;
+        relationErrorMessage = null;
+        relationSuccessMessage = null;
+
+        try
+        {
+            await action();
+
+            relationSuccessMessage = successMessage;
+
+            Logger.LogInformation(
+                "Related data updated for movie {MovieId}", Id);
+
+            await LoadMovieAsync();
+
+            return true;
+        }
+        catch (HttpRequestException ex)
+        {
+            Logger.LogWarning(ex,
+                "API request failed for movie {MovieId}", Id);
+
+            relationErrorMessage = ex.StatusCode switch
+            {
+                System.Net.HttpStatusCode.BadRequest => ex.Message,
+                System.Net.HttpStatusCode.Conflict => ex.Message,
+                System.Net.HttpStatusCode.NotFound => ex.Message,
+                System.Net.HttpStatusCode.UnprocessableEntity => ex.Message,
+
+                _ => "Unable to save changes. Please try again."
+            };
+
+            return false;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex,
+                "Failed to update movie {MovieId}", Id);
+
+            relationErrorMessage =
+                "Unable to save changes. Please try again.";
+
+            return false;
+        }
+        finally
+        {
+            isSavingRelatedData = false;
+        }
+    }
+
+    private void ShowReviewForm()
+    {
+        newReview = new ReviewCreateDto
+        {
+            ReviewerName = string.Empty,
+            Comment = string.Empty,
+            Rating = 5
+        };
+
+        showReviewForm = true;
+    }
+
+    private void CancelReview()
+    {
+        showReviewForm = false;
+    }
+
+    private async Task AddReviewAsync()
+    {
+        var saved = await SaveRelatedDataAsync(
+            () => MovieService.AddReviewAsync(Id, newReview),
+            "Review successfully added.");
+
+        if (saved)
+            showReviewForm = false;
+    }
+
+    private void ShowDetailsForm()
+    {
+        detailsInput = new MovieDetailsInputDto
+        {
+            Synopsis = movie?.Details?.Synopsis ?? string.Empty,
+            Language = movie?.Details?.Language ?? string.Empty,
+            Budget = movie?.Details?.Budget ?? 0
+        };
+
+        showDetailsForm = true;
+    }
+
+    private void CancelDetails()
+    {
+        showDetailsForm = false;
+    }
+
+    private async Task SaveDetailsAsync()
+    {
+        if (movie is null || isSavingRelatedData)
+            return;
+
+        var createDetails = movie.Details is null;
+
+        var saved = await SaveRelatedDataAsync(
+            async () =>
+            {
+                if (createDetails)
+                {
+                    await MovieService.CreateMovieDetailsAsync(
+                        Id, detailsInput);
+                }
+                else
+                {
+                    await MovieService.UpdateMovieDetailsAsync(
+                        Id, detailsInput);
+                }
+            },
+            createDetails
+                ? "Movie details successfully created."
+                : "Movie details successfully updated.");
+
+        if (saved)
+            showDetailsForm = false;
     }
 }
 
