@@ -5,5 +5,6 @@
   <Project Path="MovieData/MovieData.csproj" Id="14352b39-014c-4d95-afd3-f055e317dbba" />
   <Project Path="MoviePresentation/MoviePresentation.csproj" Id="91344a8a-c6e2-4489-9dfa-0433b5fc1ab6" />
   <Project Path="MovieService.Contracts/MovieService.Contracts.csproj" Id="1263b870-8026-4c25-9a59-1fc9db742ecb" />
+  <Project Path="MovieService.Tests/MovieService.Tests.csproj" Id="b83b015e-9a00-4ab0-bba3-2c54f552f2c0" />
   <Project Path="MovieService/MovieService.csproj" Id="5c9bcc84-16e0-4919-bea1-bcf6b7098f83" />
 </Solution>
