@@ -9,9 +9,9 @@ namespace MovieService.Contracts
             PagingParameters paging,
             string? name = null);
 
-        Task<ActorDto?> GetAsync(int id);
+        Task<ActorDto> GetAsync(int id);
         Task<ActorDto> CreateAsync(ActorCreateDto dto);
-        Task<bool> UpdateAsync(int id, ActorCreateDto dto);
-        Task<bool> DeleteAsync(int id);
+        Task UpdateAsync(int id, ActorCreateDto dto);
+        Task DeleteAsync(int id);
     }
 }

@@ -4,7 +4,7 @@ using MovieCore.DTOs;
 using MovieCore.RequestFeatures;
 using MovieService.Contracts;
 
-namespace MovieApi.Controllers
+namespace MoviePresentation.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
@@ -37,14 +37,10 @@ namespace MovieApi.Controllers
         // GET: api/genres/4
         //********************************************************************
         [HttpGet("{id}")]
-        public async Task<ActionResult<GenreDto>>
-            GetGenre(int id)
+        public async Task<ActionResult<GenreDto>> GetGenre(int id)
         {
             var genre = await _serviceManager.GenreService
                 .GetAsync(id);
-
-            if (genre is null)
-                return NotFound();
 
             return Ok(genre);
         }

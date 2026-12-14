@@ -2,6 +2,7 @@
 
 using MovieCore.DomainContracts;
 using MovieCore.DTOs;
+using MovieCore.Exceptions;
 using MovieCore.RequestFeatures;
 using MovieService.Contracts;
 
@@ -53,13 +54,12 @@ namespace MovieService
         //********************************************************************
         // Method GetAsync returns a single genre by ID.
         //********************************************************************
-        public async Task<GenreDto?> GetAsync(int id)
+        public async Task<GenreDto> GetAsync(int id)
         {
-            var genre = await _unitOfWork.Genres
-                .GetAsync(id);
+            var genre = await _unitOfWork.Genres.GetAsync(id);
 
             if (genre is null)
-                return null;
+                throw new GenreResourceNotFoundException(id);
 
             return new GenreDto
             {

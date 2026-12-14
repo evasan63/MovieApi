@@ -1,5 +1,4 @@
-﻿using Microsoft.AspNetCore.JsonPatch;
-using Microsoft.AspNetCore.JsonPatch.SystemTextJson;
+﻿using Microsoft.AspNetCore.JsonPatch.SystemTextJson;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -100,7 +99,7 @@ namespace MovieService
         //***************************************************************************
         // Method GetAsync with optional parameters for details, actors, and reviews
         //***************************************************************************
-        public async Task<MovieDetailDto?> GetAsync(int id,
+        public async Task<MovieDetailDto> GetAsync(int id,
                                                     bool withDetails = false,
                                                     bool withActors = false,
                                                     bool withReviews = false)
@@ -122,7 +121,7 @@ namespace MovieService
                 .FirstOrDefaultAsync(m => m.Id == id);
 
             if (movie is null)
-                return null;
+                throw new MovieNotFoundException(id);
 
             return new MovieDetailDto
             {
@@ -197,15 +196,18 @@ namespace MovieService
 
             await _unitOfWork.CompleteAsync();
 
-            // Returnera DTO
-            return MapToDto(movie);
+            _logger.LogInformation("Movie {MovieId} with title {Title} was created",
+                                   movie.Id,
+                                   movie.Title);
+
+            return MapToDto(movie, genre.Name);
         }
 
         //***************************************************************************
         // Method UpdateAsync for updating an existing movie
         //***************************************************************************
-        public async Task<bool> UpdateAsync(int id, 
-                                            MovieUpdateDto dto)
+        public async Task UpdateAsync(int id, 
+                                      MovieUpdateDto dto)
         {
             var movie = await _unitOfWork.Movies.Query()
                 .AsTracking()
@@ -215,7 +217,7 @@ namespace MovieService
                 .FirstOrDefaultAsync(m => m.Id == id);
 
             if (movie is null)
-                return false;
+                throw new MovieNotFoundException(id);
 
             // Kontrollera att genren finns
             var genre = await _unitOfWork.Genres
@@ -268,33 +270,33 @@ namespace MovieService
 
             await _unitOfWork.CompleteAsync();
 
-            return true;
+            _logger.LogInformation("Movie {MovieId} was updated", id);
         }
 
         //***************************************************************************
         // Method DeleteAsync for deleting an existing movie
         //***************************************************************************
-        public async Task<bool> DeleteAsync(int id)
+        public async Task DeleteAsync(int id)
         {
             var movie = await _unitOfWork.Movies.Query()
                 .AsTracking()
                 .FirstOrDefaultAsync(m => m.Id == id);
 
             if (movie is null)
-                return false;
+                throw new MovieNotFoundException(id);
 
             _unitOfWork.Movies.Remove(movie);
 
             await _unitOfWork.CompleteAsync();
 
-            return true;
+            _logger.LogInformation("Movie {MovieId} was deleted", id);
         }
 
         //***************************************************************************
         // Method AddActorAsync for adding an actor to a movie
         //***************************************************************************
-        public async Task<ServiceStatus> AddActorAsync(int movieId, 
-                                                       int actorId)
+        public async Task AddActorAsync(int movieId, 
+                                        int actorId)
         {
             var movie = await _unitOfWork.Movies.Query()
                    .AsTracking()
@@ -303,14 +305,14 @@ namespace MovieService
                    .FirstOrDefaultAsync(m => m.Id == movieId);
 
             if (movie is null)
-                return ServiceStatus.MovieNotFound;
+                throw new MovieNotFoundException(movieId);
 
             var actor = await _unitOfWork.Actors.Query()
                 .AsTracking()
                 .FirstOrDefaultAsync(a => a.Id == actorId);
 
             if (actor is null)
-                return ServiceStatus.ActorNotFound;
+                throw new ActorNotFoundException(actorId);
 
             // Affärsregel 2:
             // En skådespelare får inte tilldelas samma film två gånger
@@ -337,14 +339,16 @@ namespace MovieService
 
             await _unitOfWork.CompleteAsync();
 
-            return ServiceStatus.Success;
+            _logger.LogInformation("Actor {ActorId} was assigned to movie {MovieId}",
+                                   actorId,
+                                   movieId);
         }
 
         //***************************************************************************
         // Method RemoveActorAsync for removing an actor from a movie
         //***************************************************************************
-        public async Task<ServiceStatus> RemoveActorAsync(int movieId, 
-                                                          int actorId)
+        public async Task RemoveActorAsync(int movieId, 
+                                           int actorId)
         {
             var movie = await _unitOfWork.Movies.Query()
                 .AsTracking()
@@ -352,37 +356,44 @@ namespace MovieService
                 .FirstOrDefaultAsync(m => m.Id == movieId);
 
             if (movie is null)
-                return ServiceStatus.MovieNotFound;
+                throw new MovieNotFoundException(movieId);
 
             var actor = movie.Actors
                 .FirstOrDefault(a => a.Id == actorId);
 
             if (actor is null)
-                return ServiceStatus.ActorNotInMovie;
+                throw new ActorNotInMovieException(movieId, actorId);
 
             movie.Actors.Remove(actor);
 
             await _unitOfWork.CompleteAsync();
 
-            return ServiceStatus.Success;
+            _logger.LogInformation("Actor {ActorId} was removed from movie {MovieId}",
+                       actorId,
+                       movieId);
         }
 
         //***************************************************************************
         // Method GetDetailsAsync for retrieving details of a movie
         //***************************************************************************
-        public Task<MovieDetailDto?> GetDetailsAsync(int id)
+        public async Task<MovieDetailDto> GetDetailsAsync(int id)
         {
-            return GetAsync(
+            var movie = await GetAsync(
                 id,
                 withDetails: true,
                 withActors: true,
                 withReviews: true);
+
+            if (movie.Details is null)
+                throw new MovieDetailsNotFoundException(id);
+
+            return movie;
         }
 
         //***************************************************************************
         // Method CreateDetailsAsync for creating details for a movie
         //***************************************************************************
-        public async Task<(ServiceStatus Status, MovieDetailsDto? Details)>
+        public async Task<MovieDetailsDto>
             CreateDetailsAsync(int id, 
                                MovieDetailsInputDto dto)
         {
@@ -391,14 +402,15 @@ namespace MovieService
                 .FirstOrDefaultAsync(m => m.Id == id);
 
             if (movie is null)
-                return (ServiceStatus.MovieNotFound, null);
+                throw new MovieNotFoundException(id);
 
             var detailsExist = await _unitOfWork.MovieDetails
                 .Query()
                 .AnyAsync(d => d.MovieId == id);
 
             if (detailsExist)
-                return (ServiceStatus.Conflict, null);
+                throw new BusinessRuleException("MOVIE_DETAILS_ALREADY_EXIST",
+                                                $"Movie {id} already has details.");
 
             // Kontrollera budgetreglerna
             ValidateBudget(dto.Budget, movie.Genre.Name);
@@ -415,7 +427,9 @@ namespace MovieService
 
             await _unitOfWork.CompleteAsync();
 
-            return (ServiceStatus.Success, new MovieDetailsDto
+            _logger.LogInformation("Details were created for movie {MovieId}", id);
+
+            return (new MovieDetailsDto
             {
                 Synopsis = details.Synopsis,
                 Language = details.Language,
@@ -426,8 +440,8 @@ namespace MovieService
         //***************************************************************************
         // Method UpdateDetailsAsync for updating details of a movie
         //***************************************************************************
-        public async Task<bool> UpdateDetailsAsync(int id, 
-                                                   MovieDetailsInputDto dto)
+        public async Task UpdateDetailsAsync(int id, 
+                                             MovieDetailsInputDto dto)
         {
             var details = await _unitOfWork.MovieDetails
                 .Query()
@@ -437,7 +451,12 @@ namespace MovieService
                 .FirstOrDefaultAsync(d => d.MovieId == id);
 
             if (details is null)
-                return false;
+            {
+                if (!await _unitOfWork.Movies.AnyAsync(id))
+                    throw new MovieNotFoundException(id);
+
+                throw new MovieDetailsNotFoundException(id);
+            }
 
             // Kontrollera budgetreglerna
             ValidateBudget(dto.Budget,
@@ -449,13 +468,14 @@ namespace MovieService
 
             await _unitOfWork.CompleteAsync();
 
-            return true;
+            _logger.LogInformation("Details updated for movie {MovieId}",
+                                   id);
         }
 
         //***************************************************************************
         // Method MapToDto for mapping a Movie entity to a MovieDto
         //***************************************************************************
-        private static MovieDto MapToDto(Movie movie)
+        private static MovieDto MapToDto(Movie movie, string genreName)
         {
             return new MovieDto
             {
@@ -463,8 +483,8 @@ namespace MovieService
                 Title = movie.Title,
                 Year = movie.Year,
                 Duration = movie.Duration,
-                GenreId = movie.GenreId
-                //Genre = movie.Genre.Name
+                GenreId = movie.GenreId,
+                Genre = genreName
             };
         }
 
@@ -522,7 +542,7 @@ namespace MovieService
         //***************************************************************************
         // Method ValidatePatchOperations for validating allowed Patch operations
         //***************************************************************************
-        public async Task<bool> PatchAsync(int id,
+        public async Task PatchAsync(int id,
                                            JsonPatchDocument<MoviePatchDto> patchDocument)
         {
             // 1. Hämta filmen inklusive relationer
@@ -533,7 +553,7 @@ namespace MovieService
                 .FirstOrDefaultAsync(m => m.Id == id);
 
             if (movie is null)
-                return false;
+                throw new MovieNotFoundException(id);
 
             // 2. Kontrollera tillåtna Patch-operationer
             ValidatePatchOperations(patchDocument);
@@ -651,7 +671,7 @@ namespace MovieService
             // 13. Spara alla förändringar samtidigt
             await _unitOfWork.CompleteAsync();
 
-            return true;
+            _logger.LogInformation("Movie {MovieId} was successfully patched", id);
         }
 
         //***************************************************************************

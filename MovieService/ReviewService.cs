@@ -26,7 +26,7 @@ namespace MovieService
         // Method GetAllAsync for retrieving a paginated list of reviews for a
         // specific movie
         //***************************************************************************
-        public async Task<PagedResult<ReviewDto>?> GetAllAsync(int movieId,
+        public async Task<PagedResult<ReviewDto>> GetAllAsync(int movieId,
                                                              PagingParameters paging,
                                                              int? minRating = null)
         {
@@ -35,7 +35,7 @@ namespace MovieService
                 .AnyAsync(movieId);
 
             if (!exists)
-                return null;
+                throw new MovieNotFoundException(movieId);
 
             var query = _unitOfWork.Reviews.Query()
                 .Where(r => r.MovieId == movieId);
@@ -77,31 +77,28 @@ namespace MovieService
         //***************************************************************************
         // Method GetAsync for retrieving a single review by ID
         //***************************************************************************
-        public async Task<ReviewDto?> GetAsync(int id)
+        public async Task<ReviewDto> GetAsync(int id)
         {
-            try
-            {
-                var review = await _unitOfWork.Reviews.GetAsync(id);
+            var review = await _unitOfWork.Reviews.Query()
+                .FirstOrDefaultAsync(r => r.Id == id);
 
-                return review is null ? null : MapToDto(review);
-            }
-            catch (KeyNotFoundException)
-            {
-                return null;
-            }
+            if (review is null)
+                throw new ReviewNotFoundException(id);
+
+            return MapToDto(review);
         }
 
         //***************************************************************************
         // Method CreateAsync for creating a new review
         //***************************************************************************
-        public async Task<ReviewDto?> CreateAsync(int movieId, ReviewCreateDto dto)
+        public async Task<ReviewDto> CreateAsync(int movieId, ReviewCreateDto dto)
         {
             // Kontrollera att filmen finns
             var movie = await _unitOfWork.Movies.Query()
                 .FirstOrDefaultAsync(m => m.Id == movieId);
 
             if (movie is null)
-                return null;
+                throw new MovieNotFoundException(movieId);
 
             // Beräkna hur många recensioner filmen får ha
             var maxReviews = MovieRules.GetMaxReviews(movie.Year);
@@ -113,16 +110,13 @@ namespace MovieService
             // Kontrollera affärsregeln
             if (reviewCount > maxReviews)
             {
-                _logger.LogWarning("EVASAN: Movie with ID {MovieId} has over 5 reviews", movieId);
-                //    throw new BusinessRuleException(
-                //        "REVIEW_LIMIT_REACHED",
-                //        $"The movie '{movie.Title}' may have a maximum " +
-                //        $"of {maxReviews} reviews. " +
-                //        $"It currently has {reviewCount} reviews.");
+                _logger.LogWarning("Movie with ID {MovieId} has over {maxReviews} reviews", movieId, maxReviews);
+                throw new BusinessRuleException(
+                    "REVIEW_LIMIT_REACHED",
+                    $"The movie '{movie.Title}' may have a maximum " +
+                    $"of {maxReviews} reviews. " +
+                    $"It currently has {reviewCount} reviews.");
             }
-
-            _logger.LogInformation("EVASAN: Movie with ID {MovieId} now has {reviewCount} reviews", 
-                                   movieId, reviewCount);
 
             var review = new Review
             {
@@ -137,6 +131,10 @@ namespace MovieService
 
             await _unitOfWork.CompleteAsync();
 
+            _logger.LogInformation("Review {ReviewId} was created", review.Id);
+            _logger.LogInformation("Movie with ID {MovieId} now has {reviewCount} reviews",
+                       movieId, reviewCount);
+
             return new ReviewDto
             {
                 Id = review.Id,
@@ -149,57 +147,42 @@ namespace MovieService
         //***************************************************************************
         // Method UpdateAsync for updating an existing review
         //***************************************************************************
-        public async Task<bool> UpdateAsync(int id, ReviewDto dto)
+        public async Task UpdateAsync(int id, ReviewDto dto)
         {
-            Review? review;
-
-            try
-            {
-                review = await _unitOfWork.Reviews.GetAsync(id);
-            }
-            catch (KeyNotFoundException)
-            {
-                return false;
-            }
+            var review = await _unitOfWork.Reviews.Query()
+                .AsTracking()
+                .FirstOrDefaultAsync(r => r.Id == id);
 
             if (review is null)
-                return false;
+                throw new ReviewNotFoundException(id);
 
-            //review.MovieId = dto.MovieId;
             review.Comment = dto.Comment;
             review.Rating = dto.Rating;
 
-            _unitOfWork.Reviews.Update(review);
-
             await _unitOfWork.CompleteAsync();
 
-            return true;
+            _logger.LogInformation(
+                "Review {ReviewId} was updated", id);
         }
 
         //***************************************************************************
         // Method DeleteAsync for deleting an existing review
         //***************************************************************************
-        public async Task<bool> DeleteAsync(int id)
+        public async Task DeleteAsync(int id)
         {
-            Review? review;
-
-            try
-            {
-                review = await _unitOfWork.Reviews.GetAsync(id);
-            }
-            catch (KeyNotFoundException)
-            {
-                return false;
-            }
+            var review = await _unitOfWork.Reviews.Query()
+                .AsTracking()
+                .FirstOrDefaultAsync(r => r.Id == id);
 
             if (review is null)
-                return false;
+                throw new ReviewNotFoundException(id);
 
             _unitOfWork.Reviews.Remove(review);
 
             await _unitOfWork.CompleteAsync();
 
-            return true;
+            _logger.LogInformation(
+                "Review {ReviewId} was deleted", id);
         }
 
         //***************************************************************************
@@ -210,7 +193,7 @@ namespace MovieService
             return new ReviewDto
             {
                 Id = review.Id,
-                //MovieId = review.MovieId,
+                ReviewerName = review.ReviewerName,
                 Comment = review.Comment,
                 Rating = review.Rating
             };

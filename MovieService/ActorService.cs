@@ -1,7 +1,9 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 using MovieCore.DomainContracts;
 using MovieCore.DTOs;
+using MovieCore.Exceptions;
 using MovieCore.Models;
 using MovieCore.RequestFeatures;
 using MovieService.Contracts;
@@ -10,11 +12,13 @@ namespace MovieService
 {
     public class ActorService : IActorService
     {
+        private readonly ILogger<ActorService> _logger;
         private readonly IUnitOfWork _unitOfWork;
 
-        public ActorService(IUnitOfWork unitOfWork)
+        public ActorService(IUnitOfWork unitOfWork, ILogger<ActorService> logger)
         {
             _unitOfWork = unitOfWork;
+            _logger = logger;
         }
 
         //***************************************************************************
@@ -61,14 +65,13 @@ namespace MovieService
         //***************************************************************************
         // Method GetAsync for retrieving a single actor by ID
         //***************************************************************************
-        public async Task<ActorDto?> GetAsync(int id)
+        public async Task<ActorDto> GetAsync(int id)
         {
             var actor = await _unitOfWork.Actors.Query()
-                .AsTracking()
                 .FirstOrDefaultAsync(a => a.Id == id);
 
             if (actor is null)
-                return null;
+                throw new ActorNotFoundException(id);
 
             return MapToDto(actor);
         }
@@ -88,19 +91,21 @@ namespace MovieService
 
             await _unitOfWork.CompleteAsync();
 
+            _logger.LogInformation("Actor {ActorId} was created", actor.Id);
+
             return MapToDto(actor);
         }
 
         //***************************************************************************
         // Method UpdateAsync for updating an existing actor
         //***************************************************************************
-        public async Task<bool> UpdateAsync(int id, ActorCreateDto dto)
+        public async Task UpdateAsync(int id, ActorCreateDto dto)
         {
             var actor = await _unitOfWork.Actors.Query().AsTracking()
                 .FirstOrDefaultAsync(a => a.Id == id);
 
             if (actor is null)
-                return false;
+                throw new ActorNotFoundException(id);
 
             actor.Name = dto.Name;
             actor.BirthYear = dto.BirthYear;
@@ -109,26 +114,26 @@ namespace MovieService
 
             await _unitOfWork.CompleteAsync();
 
-            return true;
+            _logger.LogInformation("Actor {ActorId} was updated", id);
         }
 
         //***************************************************************************
         // Method DeleteAsync for deleting an existing actor
         //***************************************************************************
-        public async Task<bool> DeleteAsync(int id)
+        public async Task DeleteAsync(int id)
         {
             var actor = await _unitOfWork.Actors.Query()
                 .AsTracking()
                 .FirstOrDefaultAsync(a => a.Id == id);
 
             if (actor is null)
-                return false;
+                throw new ActorNotFoundException(id);
 
             _unitOfWork.Actors.Remove(actor);
 
             await _unitOfWork.CompleteAsync();
 
-            return true;
+            _logger.LogInformation("Actor {ActorId} was deleted", id);
         }
 
         //***************************************************************************

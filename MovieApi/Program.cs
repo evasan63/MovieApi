@@ -1,14 +1,18 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
-using Scalar.AspNetCore;
 
 using MovieApi.BackgroundServices;
 using MovieApi.Extensions;
-using MovieApi.ExceptionHandlers;
+using MovieApi.Middleware;
 using MovieCore.DomainContracts;
 using MovieData.Data;
 using MovieData.Repositories;
-using MovieService.Contracts;
+using MoviePresentation.Controllers;
 using MovieService;
+using MovieService.Contracts;
+
+using Scalar.AspNetCore;
 
 namespace MovieApi
 {
@@ -23,7 +27,13 @@ namespace MovieApi
             builder.Services.AddDbContext<MovieApiContext>(options => options.UseSqlServer(connectionString));
 
             // Add services to the container.
-            builder.Services.AddControllers();
+            builder.Services.AddControllers(options =>
+            {
+                options.ReturnHttpNotAcceptable = true;
+            })
+            .AddApplicationPart(typeof(ActorsController).Assembly)
+            .AddApplicationPart(typeof(GenresController).Assembly)
+            .AddApplicationPart(typeof(MoviesController).Assembly);
 
             // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
             builder.Services.AddOpenApi();
@@ -38,8 +48,6 @@ namespace MovieApi
 
             builder.Services.AddProblemDetails();
 
-            builder.Services.AddExceptionHandler<BusinessExceptionHandler>();
-
             builder.Services.AddScoped<IReviewCleanupService,
                                        ReviewCleanupService>();
 
@@ -48,13 +56,50 @@ namespace MovieApi
 
             var app = builder.Build();
 
-            app.UseExceptionHandler();
+            app.UseMiddleware<ExceptionMiddleware>();
+
+            app.UseStatusCodePages(async statusContext =>
+            {
+                var context = statusContext.HttpContext;
+                var statusCode = context.Response.StatusCode;
+
+                var problemDetails = new ProblemDetails
+                {
+                    Status = statusCode,
+
+                    Title = ReasonPhrases.GetReasonPhrase(statusCode),
+
+                    Detail = statusCode switch
+                    {
+                        400 => "The request is invalid.",
+                        401 => "Authentication is required.",
+                        403 => "Access is forbidden.",
+                        404 => "The requested resource was not found.",
+                        405 => "The HTTP method is not supported.",
+                        406 => "The requested response format is not supported.",
+                        415 => "The request content type is not supported.",
+                        500 => "An unexpected error occurred.",
+                        _ => "The request could not be completed."
+                    },
+
+                    Instance = context.Request.Path
+                };
+
+                problemDetails.Extensions["traceId"] =
+                    context.TraceIdentifier;
+
+                await context.Response.WriteAsJsonAsync(
+                    problemDetails,
+                    options: null,
+                    contentType: "application/problem+json",
+                    cancellationToken: context.RequestAborted);
+            });
 
             // Configure the HTTP request pipeline.
             if (app.Environment.IsDevelopment())
             {
-                //app.MapOpenApi();
-                //app.MapScalarApiReference();
+                app.MapOpenApi();
+                app.MapScalarApiReference();
 
                 // Aktivera Swagger
                 //app.UseSwagger();

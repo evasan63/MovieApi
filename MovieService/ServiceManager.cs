@@ -16,7 +16,8 @@ namespace MovieService
         {
             _movieService = new Lazy<IMovieService>(() => new MovieService(unitOfWork,
                 _loggerFactory.CreateLogger<MovieService>()));
-            _actorService = new Lazy<IActorService>(() => new ActorService(unitOfWork));
+            _actorService = new Lazy<IActorService>(() => new ActorService(unitOfWork,
+                _loggerFactory.CreateLogger<ActorService>()));
             _reviewService = new Lazy<IReviewService>(() => new ReviewService(unitOfWork,
                 _loggerFactory.CreateLogger<ReviewService>()));
             _genreService = new Lazy<IGenreService>(() => new GenreService(unitOfWork));

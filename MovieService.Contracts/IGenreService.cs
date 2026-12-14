@@ -8,6 +8,6 @@ namespace MovieService.Contracts
         Task<PagedResult<GenreDto>> GetAllAsync(
             PagingParameters paging);
 
-        Task<GenreDto?> GetAsync(int id);
+        Task<GenreDto> GetAsync(int id);
     }
 }

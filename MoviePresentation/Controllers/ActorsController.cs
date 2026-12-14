@@ -1,11 +1,12 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 
-using MovieApi.Extensions;
+//using MovieApi.Extensions;
 using MovieCore.DTOs;
 using MovieCore.RequestFeatures;
 using MovieService.Contracts;
 
-namespace MovieApi.Controllers
+namespace MoviePresentation.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
@@ -22,14 +23,12 @@ namespace MovieApi.Controllers
         // GET /api/actors?name=ford
         //*****************************************************************************************
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<ActorDto>>> GetActors(
+        public async Task<ActionResult<PagedResult<ActorDto>>> GetActors(
             [FromQuery] PagingParameters paging,
             [FromQuery] string? name = null)
         {
             var result = await _serviceManager.ActorService
                 .GetAllAsync(paging, name);
-
-            //Response.AddPaginationHeader(result.Metadata);
 
             return Ok(result);
         }
@@ -43,7 +42,7 @@ namespace MovieApi.Controllers
         {
             var actor = await _serviceManager.ActorService.GetAsync(id);
 
-            return actor is null ? NotFound() : Ok(actor);
+            return Ok(actor);
         }
 
 
@@ -55,11 +54,9 @@ namespace MovieApi.Controllers
         public async Task<IActionResult> PutActor(int id, 
                                                   ActorCreateDto dto)
         {
-            var updated = await _serviceManager.ActorService.UpdateAsync(id, dto);
+            await _serviceManager.ActorService.UpdateAsync(id, dto);
 
-            return updated
-                ? NoContent()
-                : NotFound();
+            return NoContent();
         }
 
         //*****************************************************************************************
@@ -82,13 +79,14 @@ namespace MovieApi.Controllers
         // DELETE: api/Actors/5
         //*****************************************************************************************
         [HttpDelete("{id}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(typeof(ProblemDetails),
+                              StatusCodes.Status404NotFound)]
         public async Task<IActionResult> DeleteActor(int id)
         {
-            var deleted = await _serviceManager.ActorService.DeleteAsync(id);
+            await _serviceManager.ActorService.DeleteAsync(id);
 
-            return deleted
-                ? NoContent()
-                : NotFound();
+            return NoContent();
         }
     }
 }
