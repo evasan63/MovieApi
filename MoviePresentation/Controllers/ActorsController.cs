@@ -1,7 +1,8 @@
-﻿using Microsoft.AspNetCore.Http;
+﻿using Asp.Versioning;
+
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
-//using MovieApi.Extensions;
 using MovieCore.DTOs;
 using MovieCore.RequestFeatures;
 using MovieService.Contracts;
@@ -13,7 +14,10 @@ namespace MoviePresentation.Controllers
     /// and deleting actors.
     /// </summary>
     [ApiController]
-    [Route("api/[controller]")]
+    [ApiVersion("1.0")]
+    [ApiVersion("2.0")]
+    [Route("api/v{version:apiVersion}/actors")]
+
     public class ActorsController : ControllerBase
     {
         private readonly IServiceManager _serviceManager;
@@ -48,18 +52,56 @@ namespace MoviePresentation.Controllers
         // GET /api/actors/3
         //*****************************************************************************************
         /// <summary>
-        /// Method GetActor gets a single actor by identifier.
+        /// Method GetActor retrieves a single actor by identifier.
         /// </summary>
         /// <param name="id">The identifier of the actor.</param>
         /// <returns>The actor matching the specified identifier.</returns>
-        [HttpGet("{id}")]
-        public async Task<ActionResult<ActorDto>> GetActor(int id)
+        /// <response code="200">The actor was successfully retrieved.</response>
+        /// <response code="404">The actor was not found.</response>        
+        [HttpGet("{id:int}")]
+        [MapToApiVersion("1.0")]
+        [ProducesResponseType(typeof(ActorDto),
+            StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ProblemDetails),
+            StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<ActorDto>> GetActorV1([FromRoute] int id)
         {
             var actor = await _serviceManager.ActorService.GetAsync(id);
 
             return Ok(actor);
         }
 
+        //*****************************************************************************************
+        // Methos GetActor returns a single actor by ID verion 2.0.
+        // GET /api/actors/3
+        //*****************************************************************************************
+        /// <summary>
+        /// Retrieves an actor including estimated age.
+        /// </summary>
+        /// <param name="id">The unique identifier of the actor.</param>
+        /// <response code="200">The actor was successfully retrieved.</response>
+        /// <response code="404">The actor was not found.</response>
+        [HttpGet("{id:int}")]
+        [MapToApiVersion("2.0")] 
+        [ProducesResponseType(typeof(ActorV2Dto),
+            StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ProblemDetails),
+            StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<ActorV2Dto>> GetActorV2([FromRoute] int id)
+        {
+            var actor = await _serviceManager
+                .ActorService.GetAsync(id);
+
+            var result = new ActorV2Dto
+            {
+                Id = actor.Id,
+                Name = actor.Name,
+                BirthYear = actor.BirthYear,
+                Age = DateTime.UtcNow.Year - actor.BirthYear
+            };
+
+            return Ok(result);
+        }
 
         //*****************************************************************************************
         // Method PutActor updates an existing actor by ID.
@@ -95,8 +137,9 @@ namespace MoviePresentation.Controllers
             var actor = await _serviceManager.ActorService.CreateAsync(dto);
 
             return CreatedAtAction(
-                nameof(GetActor),
-                new { id = actor.Id },
+                nameof(GetActorV1),
+                new { version = "1", 
+                      id = actor.Id },
                 actor);
         }
 

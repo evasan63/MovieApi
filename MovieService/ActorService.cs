@@ -55,6 +55,8 @@ namespace MovieService
                     })
                     .ToListAsync();
 
+            _logger.LogInformation("All Actor was retrived");
+
             return new PagedResult<ActorDto>(
                 actors,
                 totalItems,
@@ -71,7 +73,12 @@ namespace MovieService
                 .FirstOrDefaultAsync(a => a.Id == id);
 
             if (actor is null)
+            {
+                _logger.LogWarning("Actor with Id:{ActorId} not found", id);
                 throw new ActorNotFoundException(id);
+            }
+
+            _logger.LogInformation("Actor {ActorId} was retrived", actor.Id);
 
             return MapToDto(actor);
         }
@@ -105,7 +112,10 @@ namespace MovieService
                 .FirstOrDefaultAsync(a => a.Id == id);
 
             if (actor is null)
+            {
+                _logger.LogWarning("Actor with Id:{ActorId} not found", id);
                 throw new ActorNotFoundException(id);
+            }
 
             actor.Name = dto.Name;
             actor.BirthYear = dto.BirthYear;
@@ -127,7 +137,11 @@ namespace MovieService
                 .FirstOrDefaultAsync(a => a.Id == id);
 
             if (actor is null)
+            {
+                _logger.LogWarning("Actor with Id:{ActorId} not found", id);
                 throw new ActorNotFoundException(id);
+            }
+                
 
             _unitOfWork.Actors.Remove(actor);
 

@@ -1,9 +1,9 @@
-﻿using Moq;
-using Xunit;
-
+﻿using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using MovieCore.DomainContracts;
 using MovieCore.Exceptions;
 using MovieCore.Models;
+using Xunit;
 
 namespace MovieService.Tests
 {
@@ -28,7 +28,8 @@ namespace MovieService.Tests
                 .Returns(_genreRepositoryMock.Object);
 
             _genreService = new GenreService(
-                _unitOfWorkMock.Object);
+                _unitOfWorkMock.Object,
+                NullLogger<GenreService>.Instance);
         }
 
         //***************************************************************************

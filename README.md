@@ -197,7 +197,6 @@ Example response (illustrative data):
 ```
 
 
-
 ##### Create a movie
 
 Use an existing genre ID from `GET /api/genres`.
@@ -215,7 +214,6 @@ Content-Type: application/json
   "genreId": 3
 }
 ```
-
 
 
 ##### Partial update with JSON Patch
@@ -237,7 +235,6 @@ Content-Type: application/json-patch+json
 The service validates the patched data and applicable business rules before saving the changes.
 
 
-
 ##### Business rules
 
 |Rule|Description|
@@ -252,7 +249,6 @@ The service validates the patched data and applicable business rules before savi
 |Documentary budget|A documentary budget cannot exceed 1,000,000.|
 
 A periodic background service is designed to remove excess older reviews for movies older than 20 years, keeping the five most recent reviews. It runs while the API host is active.
-
 
 
 ##### Error handling
@@ -288,13 +284,18 @@ Example error response (`application/problem+json`):
 Unexpected server errors are logged without exposing internal exception details to the client.
 
 
-
 ##### Logging
 
 The application uses `ILogger<T>` and structured log messages. Log levels can be configured in `appsettings.json` and `appsettings.Development.json`.
 
 During development, logs can be viewed in the application console or the Visual Studio Output window (`Ctrl+Alt+O`). Trace identifiers help correlate error responses with log entries.
 
+
+##### API Versioning using URL segments
+
+* Support for API versions 1.0 and 2.0.
+* Version-specific DTOs.
+* Version-specific Swagger documentation.
 
 
 ##### Unit testing

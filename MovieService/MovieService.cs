@@ -89,6 +89,8 @@ namespace MovieService
                     })
                     .ToListAsync();
 
+            _logger.LogInformation("All Movies was retrived");
+
             return new PagedResult<MovieDto>(
                 movies,
                 totalItems,
@@ -122,6 +124,8 @@ namespace MovieService
 
             if (movie is null)
                 throw new MovieNotFoundException(id);
+
+            _logger.LogInformation("Movie with Id:{id} was retrived", id);
 
             return new MovieDetailDto
             {
@@ -217,7 +221,10 @@ namespace MovieService
                 .FirstOrDefaultAsync(m => m.Id == id);
 
             if (movie is null)
+            {
+                _logger.LogWarning("Movie with Id:{MovieId} not found", id);
                 throw new MovieNotFoundException(id);
+            }
 
             // Kontrollera att genren finns
             var genre = await _unitOfWork.Genres
@@ -283,7 +290,10 @@ namespace MovieService
                 .FirstOrDefaultAsync(m => m.Id == id);
 
             if (movie is null)
+            {
+                _logger.LogWarning("Movie with Id:{MovieId} not found", id);
                 throw new MovieNotFoundException(id);
+            }
 
             _unitOfWork.Movies.Remove(movie);
 
@@ -305,7 +315,10 @@ namespace MovieService
                    .FirstOrDefaultAsync(m => m.Id == movieId);
 
             if (movie is null)
+            {
+                _logger.LogWarning("Movie with Id:{MovieId} not found", movieId);
                 throw new MovieNotFoundException(movieId);
+            }
 
             var actor = await _unitOfWork.Actors.Query()
                 .AsTracking()
@@ -356,21 +369,29 @@ namespace MovieService
                 .FirstOrDefaultAsync(m => m.Id == movieId);
 
             if (movie is null)
+            {
+                _logger.LogWarning("Movie with Id:{MovieId} not found", movieId);
                 throw new MovieNotFoundException(movieId);
+            }
 
             var actor = movie.Actors
                 .FirstOrDefault(a => a.Id == actorId);
 
             if (actor is null)
+            {
+                _logger.LogWarning("Actor with Id:{ActorId} not found in Movie with Id:{MovieId}", 
+                                   actorId, 
+                                   movieId);
                 throw new ActorNotInMovieException(movieId, actorId);
+            }
 
             movie.Actors.Remove(actor);
 
             await _unitOfWork.CompleteAsync();
 
             _logger.LogInformation("Actor {ActorId} was removed from movie {MovieId}",
-                       actorId,
-                       movieId);
+                                    actorId,
+                                    movieId);
         }
 
         //***************************************************************************
@@ -385,7 +406,13 @@ namespace MovieService
                 withReviews: true);
 
             if (movie.Details is null)
+            {
+                _logger.LogWarning("Details not found for Movie with Id:{MovieId}", id);
                 throw new MovieDetailsNotFoundException(id);
+            }
+
+            _logger.LogInformation("Details for movie {MovieId} retrieved",
+                        id);
 
             return movie;
         }
@@ -402,15 +429,21 @@ namespace MovieService
                 .FirstOrDefaultAsync(m => m.Id == id);
 
             if (movie is null)
+            {
+                _logger.LogWarning("Movie with Id:{MovieId} not found", id);
                 throw new MovieNotFoundException(id);
+            }
 
             var detailsExist = await _unitOfWork.MovieDetails
                 .Query()
                 .AnyAsync(d => d.MovieId == id);
 
             if (detailsExist)
+            {
+                _logger.LogWarning("Details already exists for Movie with Id:{MovieId}", id);
                 throw new BusinessRuleException("MOVIE_DETAILS_ALREADY_EXIST",
                                                 $"Movie {id} already has details.");
+            }
 
             // Kontrollera budgetreglerna
             ValidateBudget(dto.Budget, movie.Genre.Name);
@@ -427,7 +460,7 @@ namespace MovieService
 
             await _unitOfWork.CompleteAsync();
 
-            _logger.LogInformation("Details were created for movie {MovieId}", id);
+            _logger.LogInformation("Details created for movie {MovieId}", id);
 
             return (new MovieDetailsDto
             {
@@ -452,8 +485,11 @@ namespace MovieService
 
             if (details is null)
             {
-                if (!await _unitOfWork.Movies.AnyAsync(id))
-                    throw new MovieNotFoundException(id);
+                {
+                    _logger.LogWarning("Details not found for Movie with Id:{MovieId}", id);
+                    if (!await _unitOfWork.Movies.AnyAsync(id))
+                        throw new MovieNotFoundException(id);
+                }
 
                 throw new MovieDetailsNotFoundException(id);
             }

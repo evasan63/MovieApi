@@ -30,7 +30,7 @@ namespace BlazorWebAppMovieAPI.Services
 
             while (true)
             {
-                var url = $"api/actors?page={page}&pageSize={pageSize}";
+                var url = $"api/v1/actors?page={page}&pageSize={pageSize}";
 
                 if (!string.IsNullOrWhiteSpace(name))
                 {
@@ -61,7 +61,7 @@ namespace BlazorWebAppMovieAPI.Services
         public async Task<ActorDto?> GetActorAsync(int id)
         {
             using var response = await _client
-                .GetAsync($"api/actors/{id}");
+                .GetAsync($"api/v1/actors/{id}");
 
             if (response.StatusCode == HttpStatusCode.NotFound)
                 return null;
@@ -77,7 +77,7 @@ namespace BlazorWebAppMovieAPI.Services
             ActorCreateDto dto)
         {
             using var response = await _client
-                .PostAsJsonAsync("api/actors", dto);
+                .PostAsJsonAsync("api/v1/actors", dto);
 
             if (!response.IsSuccessStatusCode)
             {

@@ -20,7 +20,8 @@ namespace MovieService
                 _loggerFactory.CreateLogger<ActorService>()));
             _reviewService = new Lazy<IReviewService>(() => new ReviewService(unitOfWork,
                 _loggerFactory.CreateLogger<ReviewService>()));
-            _genreService = new Lazy<IGenreService>(() => new GenreService(unitOfWork));
+            _genreService = new Lazy<IGenreService>(() => new GenreService(unitOfWork,
+                _loggerFactory.CreateLogger<GenreService>()));
         }
         public IMovieService MovieService => _movieService.Value;
         public IActorService ActorService => _actorService.Value;

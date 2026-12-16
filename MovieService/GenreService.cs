@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 using MovieCore.DomainContracts;
 using MovieCore.DTOs;
@@ -10,11 +11,13 @@ namespace MovieService
 {
     public class GenreService : IGenreService
     {
+        private readonly ILogger<GenreService> _logger;
         private readonly IUnitOfWork _unitOfWork;
 
-        public GenreService(IUnitOfWork unitOfWork)
+        public GenreService(IUnitOfWork unitOfWork, ILogger<GenreService> logger)
         {
             _unitOfWork = unitOfWork;
+            _logger = logger;
         }
 
         //********************************************************************
@@ -44,6 +47,8 @@ namespace MovieService
                     })
                     .ToListAsync();
 
+            _logger.LogInformation("All Genres was retrived");
+
             return new PagedResult<GenreDto>(
                 genres,
                 totalItems,
@@ -59,7 +64,12 @@ namespace MovieService
             var genre = await _unitOfWork.Genres.GetAsync(id);
 
             if (genre is null)
+            {
+                _logger.LogWarning("Genre with Id:{id} not found", id);
                 throw new GenreResourceNotFoundException(id);
+            }
+
+            _logger.LogInformation("Genre with Id:{id} retrieved", id);
 
             return new GenreDto
             {

@@ -1,6 +1,8 @@
+using Asp.Versioning;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi;
 
 using MovieApi.BackgroundServices;
 using MovieApi.Extensions;
@@ -13,6 +15,7 @@ using MovieService;
 using MovieService.Contracts;
 
 using Scalar.AspNetCore;
+using System.Reflection;
 
 namespace MovieApi
 {
@@ -36,11 +39,26 @@ namespace MovieApi
             .AddApplicationPart(typeof(MoviesController).Assembly);
 
             // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-            builder.Services.AddOpenApi();
+            builder.Services.AddOpenApi("v1", options =>
+            {
+                options.ShouldInclude = description =>
+                    description.GroupName is null or "v1";
+            });
+
+            builder.Services.AddOpenApi("v2", options =>
+            {
+                options.ShouldInclude = description =>
+                    description.GroupName == "v2";
+            });
 
             // Lägg till Swagger
             builder.Services.AddEndpointsApiExplorer();
-            //builder.Services.AddSwaggerGen();
+
+            builder.Services.AddSwaggerGen(options => {
+                var xmlFile = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml"; 
+                var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFile);
+                options.IncludeXmlComments(xmlPath);
+            });
 
             // Skapar en instans per HTTP-request
             builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
@@ -54,7 +72,55 @@ namespace MovieApi
             builder.Services.AddHostedService<
                 ReviewCleanupBackgroundService>();
 
+            //builder.Services.AddApiVersioning(options =>
+            //{
+            //    options.DefaultApiVersion = new ApiVersion(1, 0);
+            //    options.AssumeDefaultVersionWhenUnspecified = true;
+            //    options.ReportApiVersions = true;
+            //    options.ApiVersionReader = new UrlSegmentApiVersionReader();
+            //})
+            //.AddMvc()
+
+            //.AddApiExplorer(options =>
+            //{
+            //    options.GroupNameFormat = "'v'VVV";
+
+            //    options.SubstituteApiVersionInUrl = true;
+            //});
+
+            builder.Services.AddApiVersioning(options =>
+            {
+                options.DefaultApiVersion = new ApiVersion(1, 0);	// anger att standardversionen är v1.0.
+                options.AssumeDefaultVersionWhenUnspecified = true;	// gör att anrop utan angiven version använder standardversionen.
+
+                options.ReportApiVersions = true;	    // gör att API: t skickar versionsinformation i responsheaders.
+            })
+            .AddMvc()                                   // Aktiverar versionering för controllers
+            .AddApiExplorer(options =>                  // Med AddApiExplorer(...) kan Swagger hitta och gruppera varje version korrekt.
+            {
+                options.GroupNameFormat = "'v'VVV";     // hur versionsgruppen ska heta.
+                options.SubstituteApiVersionInUrl = true;   // ersätt version-placeholdern i URL:en med riktig version.
+            });					                 		// Tillsammans gör de att Swagger kan visa v1 och v2 snyggt och separat.
+
+
+            builder.Services.AddSwaggerGen(options =>       // Om du vill visa flera API-versioner i Swagger behöver
+                                                            // varje version få ett eget dokument, till exempel v1 och v2. 
+            {
+                options.SwaggerDoc("v1", new OpenApiInfo
+                {
+                    Title = "Products API",
+                    Version = "v1"
+                });
+
+                options.SwaggerDoc("v2", new OpenApiInfo
+                {
+                    Title = "Products API",
+                    Version = "v2"
+                });
+            });
+
             var app = builder.Build();
+
 
             app.UseMiddleware<ExceptionMiddleware>();
 
@@ -102,8 +168,14 @@ namespace MovieApi
                 app.MapScalarApiReference();
 
                 // Aktivera Swagger
-                //app.UseSwagger();
-                //app.UseSwaggerUI();
+                app.UseSwagger();
+                app.UseSwaggerUI(options =>
+                {
+                    options.SwaggerEndpoint("/openapi/v1.json",
+                                            "Movie API v1.0");
+                    options.SwaggerEndpoint("/openapi/v2.json",
+                                            "Movie API v2.0");
+                });
             }
 
             app.UseHttpsRedirection();
