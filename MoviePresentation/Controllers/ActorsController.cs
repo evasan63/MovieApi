@@ -1,5 +1,6 @@
 ﻿using Asp.Versioning;
 
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
@@ -36,6 +37,7 @@ namespace MoviePresentation.Controllers
         /// <param name="paging">The pagination parameters.</param>
         /// <param name="name">The optional actor name filter.</param>
         /// <returns>A paged result of actors matching the specified criteria.</returns>
+        [AllowAnonymous]
         [HttpGet]
         public async Task<ActionResult<PagedResult<ActorDto>>> GetActors(
             [FromQuery] PagingParameters paging,
@@ -58,6 +60,7 @@ namespace MoviePresentation.Controllers
         /// <returns>The actor matching the specified identifier.</returns>
         /// <response code="200">The actor was successfully retrieved.</response>
         /// <response code="404">The actor was not found.</response>        
+        [AllowAnonymous]
         [HttpGet("{id:int}")]
         [MapToApiVersion("1.0")]
         [ProducesResponseType(typeof(ActorDto),
@@ -81,6 +84,7 @@ namespace MoviePresentation.Controllers
         /// <param name="id">The unique identifier of the actor.</param>
         /// <response code="200">The actor was successfully retrieved.</response>
         /// <response code="404">The actor was not found.</response>
+        [AllowAnonymous]
         [HttpGet("{id:int}")]
         [MapToApiVersion("2.0")] 
         [ProducesResponseType(typeof(ActorV2Dto),
@@ -113,6 +117,7 @@ namespace MoviePresentation.Controllers
         /// <param name="id">The identifier of the actor to update.</param>
         /// <param name="dto">The actor data used for the update.</param>
         /// <returns>A no-content result when the update succeeds.</returns>
+        [Authorize]
         [HttpPut("{id}")]
         public async Task<IActionResult> PutActor(int id, 
                                                   ActorCreateDto dto)
@@ -131,6 +136,7 @@ namespace MoviePresentation.Controllers
         /// </summary>
         /// <param name="dto">The actor details used to create the actor.</param>
         /// <returns>A <see cref="ActorDto"/> for the newly created actor, with a 201 Created status.</returns>
+        [Authorize]
         [HttpPost]
         public async Task<ActionResult<ActorDto>> CreateActor(ActorCreateDto dto)
         {
@@ -153,6 +159,7 @@ namespace MoviePresentation.Controllers
         /// <param name="id">The ID of the actor to delete.</param>
         /// <returns>A <see cref="StatusCodes.Status204NoContent"/> when the actor is deleted; otherwise, a <see
         /// cref="StatusCodes.Status404NotFound"/> response.</returns>
+        [Authorize(Roles = "Admin")]
         [HttpDelete("{id}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ProblemDetails),

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.JsonPatch.SystemTextJson;
 using Microsoft.AspNetCore.Mvc;
@@ -38,6 +39,7 @@ public class MoviesController : ControllerBase
     /// <param name="sortBy">The field used to sort the movies.</param>
     /// <param name="desc">Whether the movies are sorted in descending order.</param>
     /// <returns>A paged result containing the matching movies.</returns>
+    [AllowAnonymous]
     [HttpGet]
     public async Task<ActionResult<PagedResult<MovieDto>>> GetMovies(
            [FromQuery] PagingParameters paging,
@@ -75,6 +77,7 @@ public class MoviesController : ControllerBase
     /// <param name="withActors">Indicates whether the movie's actors are included.</param>
     /// <param name="withReviews">Indicates whether the movie's reviews are included.</param>
     /// <returns>A movie detail when found; otherwise, a 404 problem response.</returns>
+    [AllowAnonymous]
     [HttpGet("{id}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails),
@@ -100,6 +103,7 @@ public class MoviesController : ControllerBase
     /// <param name="id">The identifier of the movie to update.</param>
     /// <param name="dto">The movie values to apply.</param>
     /// <returns>A <see cref="NoContentResult"/> when the update succeeds.</returns>
+    [Authorize]
     [HttpPut("{id}")]
     public async Task<IActionResult> PutMovie(int id, MovieUpdateDto dto)
     {
@@ -117,6 +121,7 @@ public class MoviesController : ControllerBase
     /// </summary>
     /// <param name="dto">The movie data used to create the movie.</param>
     /// <returns>A created-at action containing the newly created movie.</returns>
+    [Authorize(Roles = "Admin")]
     [HttpPost]
     public async Task<ActionResult<MovieDto>> PostMovie(MovieCreateDto dto)
     {
@@ -141,6 +146,7 @@ public class MoviesController : ControllerBase
     /// <param name="patchDocument">The JSON patch operations to apply to the movie.</param>
     /// <returns>A no-content response when the patch completes successfully; otherwise, 
     /// a problem details response describing the error.</returns>
+    [Authorize]
     [HttpPatch("{id}")]
     [Consumes("application/json-patch+json")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -168,6 +174,7 @@ public class MoviesController : ControllerBase
     /// <param name="id">The ID of the movie to delete.</param>
     /// <returns>An HTTP 204 No Content response if the movie is deleted; an 
     /// HTTP 404 Not Found response if the movie does notexist.</returns>
+    [Authorize(Roles = "Admin")]
     [HttpDelete("{id}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails),
@@ -193,6 +200,7 @@ public class MoviesController : ControllerBase
     /// <param name="minRating">The minimum review rating to include, or null to include 
     /// all ratings.</param>
     /// <returns>The paged reviews for the specified movie.</returns>
+    [AllowAnonymous]
     [HttpGet("{id}/reviews")]
     public async Task<ActionResult<PagedResult<ReviewDto>>> GetReviews(
         int id,
@@ -215,6 +223,7 @@ public class MoviesController : ControllerBase
     /// <param name="id">The identifier of the movie.</param>
     /// <param name="dto">The review information to create.</param>
     /// <returns>The created review.</returns>
+    [Authorize]
     [HttpPost("{id}/reviews")]
     public async Task<ActionResult<ReviewDto>> AddReview(int id, ReviewCreateDto dto)
     {
@@ -237,6 +246,7 @@ public class MoviesController : ControllerBase
     /// <param name="movieId">The identifier of the movie.</param>
     /// <param name="actorId">The identifier of the actor.</param>
     /// <returns>A no-content result after the actor is added.</returns>
+    [Authorize]
     [HttpPost("{movieId}/actors/{actorId}")]
     public async Task<IActionResult> AddActorToMovie(int movieId, int actorId)
     {
@@ -256,6 +266,7 @@ public class MoviesController : ControllerBase
     /// <param name="movieId">The identifier of the movie.</param>
     /// <param name="actorId">The identifier of the actor.</param>
     /// <returns>A no-content result after the actor is removed.</returns>  
+    [Authorize]
     [HttpDelete("{movieId}/actors/{actorId}")]
     public async Task<IActionResult> RemoveActorFromMovie(int movieId, int actorId)
     {
@@ -276,6 +287,7 @@ public class MoviesController : ControllerBase
     /// </summary>
     /// <param name="id">The identifier of the movie.</param>
     /// <returns>The details of the movie.</returns>    
+    [AllowAnonymous]
     [HttpGet("{id}/details")]
     public async Task<ActionResult<MovieDetailDto>> GetMovieDetails(int id)
     {
@@ -297,6 +309,7 @@ public class MoviesController : ControllerBase
     /// <param name="id">The identifier of the movie.</param>
     /// <param name="dto">The input data for creating movie details.</param>
     /// <returns>The created movie details.</returns>
+    [Authorize]
     [HttpPost("{id}/details")]
     public async Task<ActionResult<MovieDetailsDto>> CreateMovieDetails(
         int id, MovieDetailsInputDto dto)
@@ -321,6 +334,7 @@ public class MoviesController : ControllerBase
     /// <param name="id">The identifier of the movie.</param>
     /// <param name="dto">The input data for updating movie details.</param>
     /// <returns>A no-content result after the details are updated.</returns>   
+    [Authorize]
     [HttpPut("{id}/details")]
     public async Task<IActionResult> UpdateMovieDetails(
         int id, MovieDetailsInputDto dto)

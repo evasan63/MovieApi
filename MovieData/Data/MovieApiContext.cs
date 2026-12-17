@@ -1,12 +1,13 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using MovieData.Identity;
+
 using MovieCore.Models;
 
 namespace MovieData.Data;
 
-public class MovieApiContext : DbContext
+public class MovieApiContext : IdentityDbContext<ApplicationUser>
 {
-    //public DbSet<Actor> Movies { get; set; } = default!;
-
     public MovieApiContext(DbContextOptions<MovieApiContext> options) : base(options) { }
 
     public DbSet<Movie> Movies => Set<Movie>();

@@ -54,6 +54,9 @@ namespace MovieApi.Middleware
                 BusinessValidationException =>
                     StatusCodes.Status400BadRequest,
 
+                UnauthorizedException =>
+                    StatusCodes.Status401Unauthorized,
+
                 NotAcceptableException =>
                     StatusCodes.Status406NotAcceptable,
 
@@ -67,6 +70,8 @@ namespace MovieApi.Middleware
             var title = statusCode switch
             {
                 400 => "Bad Request",
+                401 => "Unauthorized",
+                403 => "Forbidden",
                 404 => "Not Found",
                 406 => "Not Acceptable",
                 409 => "Conflict",

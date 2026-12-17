@@ -1,21 +1,25 @@
 using Asp.Versioning;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
-
 using MovieApi.BackgroundServices;
 using MovieApi.Extensions;
 using MovieApi.Middleware;
+using MovieApi.OpenApi;
 using MovieCore.DomainContracts;
 using MovieData.Data;
+using MovieData.Identity;
 using MovieData.Repositories;
 using MoviePresentation.Controllers;
 using MovieService;
 using MovieService.Contracts;
-
 using Scalar.AspNetCore;
 using System.Reflection;
+using System.Security.Claims;
 
 namespace MovieApi
 {
@@ -28,6 +32,29 @@ namespace MovieApi
                 throw new InvalidOperationException("Connection string 'MovieApiContext' not found.");
 
             builder.Services.AddDbContext<MovieApiContext>(options => options.UseSqlServer(connectionString));
+
+            // Configure Identity services with custom options
+            builder.Services
+                .AddIdentityCore<ApplicationUser>(options =>
+                {
+                    options.Password.RequiredLength = 6;
+                    options.Password.RequireDigit = true;
+                    options.Password.RequireUppercase = true;
+                    options.Password.RequireLowercase = true;
+                    options.Password.RequireNonAlphanumeric = true;
+
+                    options.User.RequireUniqueEmail = true;
+
+                    options.Lockout.AllowedForNewUsers = true;
+                    options.Lockout.MaxFailedAccessAttempts = 5;
+
+                    options.Lockout.DefaultLockoutTimeSpan =
+                        TimeSpan.FromMinutes(15);
+                })
+                .AddRoles<IdentityRole>()
+                .AddEntityFrameworkStores<MovieApiContext>()
+                .AddSignInManager()
+                .AddDefaultTokenProviders();
 
             // Add services to the container.
             builder.Services.AddControllers(options =>
@@ -43,12 +70,23 @@ namespace MovieApi
             {
                 options.ShouldInclude = description =>
                     description.GroupName is null or "v1";
+
+                options.AddDocumentTransformer<
+                    BearerSecuritySchemeTransformer>();
+
+                options.AddOperationTransformer<
+                    BearerSecurityOperationTransformer>();
             });
 
             builder.Services.AddOpenApi("v2", options =>
             {
                 options.ShouldInclude = description =>
                     description.GroupName == "v2";
+                options.AddDocumentTransformer<
+                    BearerSecuritySchemeTransformer>();
+
+                options.AddOperationTransformer<
+                    BearerSecurityOperationTransformer>();
             });
 
             // Lägg till Swagger
@@ -59,6 +97,51 @@ namespace MovieApi
                 var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFile);
                 options.IncludeXmlComments(xmlPath);
             });
+
+            builder.Services.AddScoped<IAuthService, AuthService>();
+
+            var jwtKey = builder.Configuration["Jwt:Key"]
+                ?? throw new InvalidOperationException("JWT key is missing.");
+
+            builder.Services
+                .AddAuthentication(options =>
+                {
+                    options.DefaultAuthenticateScheme =
+                        JwtBearerDefaults.AuthenticationScheme;
+
+                    options.DefaultChallengeScheme =
+                        JwtBearerDefaults.AuthenticationScheme;
+                })
+                .AddJwtBearer(options =>
+                {
+                    options.MapInboundClaims = false;
+
+                    options.TokenValidationParameters =
+                        new TokenValidationParameters
+                        {
+                            ValidateIssuer = true,
+                            ValidateAudience = true,
+                            ValidateLifetime = true,
+                            ValidateIssuerSigningKey = true,
+
+                            ValidIssuer =
+                                builder.Configuration["Jwt:Issuer"],
+
+                            ValidAudience =
+                                builder.Configuration["Jwt:Audience"],
+
+                            IssuerSigningKey =
+                                new SymmetricSecurityKey(
+                                    Convert.FromBase64String(jwtKey)),
+
+                            NameClaimType = ClaimTypes.Name,
+                            RoleClaimType = ClaimTypes.Role,
+
+                            ClockSkew = TimeSpan.Zero
+                        };
+                });
+
+            builder.Services.AddAuthorization();
 
             // Skapar en instans per HTTP-request
             builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
@@ -71,22 +154,6 @@ namespace MovieApi
 
             builder.Services.AddHostedService<
                 ReviewCleanupBackgroundService>();
-
-            //builder.Services.AddApiVersioning(options =>
-            //{
-            //    options.DefaultApiVersion = new ApiVersion(1, 0);
-            //    options.AssumeDefaultVersionWhenUnspecified = true;
-            //    options.ReportApiVersions = true;
-            //    options.ApiVersionReader = new UrlSegmentApiVersionReader();
-            //})
-            //.AddMvc()
-
-            //.AddApiExplorer(options =>
-            //{
-            //    options.GroupNameFormat = "'v'VVV";
-
-            //    options.SubstituteApiVersionInUrl = true;
-            //});
 
             builder.Services.AddApiVersioning(options =>
             {
@@ -180,11 +247,17 @@ namespace MovieApi
 
             app.UseHttpsRedirection();
 
+            app.UseAuthentication();
+
             app.UseAuthorization();
 
             app.MapControllers();
 
             app.SeedData();
+
+            IdentitySeeder.SeedRolesAsync(app.Services)
+                          .GetAwaiter()
+                          .GetResult();
 
             app.Run();
         }
